@@ -164,9 +164,9 @@ def post(ctx, args) -> int:
               "posted": [{"file": cm.path, "line": cm.line if cm.line is not None else cm.old_line,
                           **{k: v for k, v in asdict(note).items() if k in ("id", "thread_id", "web_url")}}
                          for cm, note in out.inline],
-              "errors": out.errors}
+              "errors": out.errors + (["the write token was rejected; posting stopped"] if out.token_expired else [])}
     ctx.stdout.write(json.dumps(result, indent=2) + "\n")
-    return 1 if out.errors else 0
+    return 1 if out.errors or out.token_expired else 0
 
 
 def approve(ctx, args) -> int:

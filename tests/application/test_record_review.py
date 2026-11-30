@@ -422,3 +422,27 @@ def test_secret_refusal_keeps_no_model_notes():
     w.record.record(w.rid, replace(w.result(a=[comment(body=f"x {WRITE}")]),
                                    raw={"facts": [{"ref": A.key, "text": "t"}]}))
     assert w.stores.events.unattached(("fact",)) == []
+
+
+def test_a_401_part_way_keeps_exact_records_and_retry_never_reposts():
+    w = World()
+    w.host.fail["post_summary"] = TokenExpired("gl-1")  # the inline comment lands, then the token dies
+    w.record.record(w.rid, w.result(a=[comment()]))
+    r = w.review()
+    assert [p[0] for p in w.host.posted] == ["inline"]
+    assert r.status == ReviewStatus.FAILED and r.error == "write-token" and not r.nothing_landed
+    [c] = w.stores.comments.for_review(w.rid)
+    assert c.note_id == "1" and c.posted_at == T0
+    assert w.heads()[A] == "H1"  # something landed: counted as reviewed
+    with pytest.raises(Conflict) as e:
+        w.record.retry(w.rid)
+    assert "posting-started" in str(e.value)
+
+
+def test_post_payload_reports_a_partial_outcome_on_401():
+    from mergewise.application.ports.code_host import DiffRefs
+    from mergewise.application.use_cases.record_review import post_payload
+
+    host = fakes.FakeCodeHost(fail={"post_summary": TokenExpired("gl-1")})
+    out = post_payload(host, A, DiffRefs("B", "S", "H1"), [comment()], "Summary")
+    assert out.token_expired and len(out.inline) == 1 and out.landed == 1
