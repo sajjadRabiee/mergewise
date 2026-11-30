@@ -34,6 +34,15 @@ Starter = Callable[[list[ChangeRef], tuple[ChangeRef, ...], datetime], int]
 
 
 @dataclass
+class QueueRow:
+    tracked: object  # TrackedChangeRequest
+    status: str  # requested | due | settle | running | reviewed | baseline | failed | unknown
+    requested: bool
+    set_refs: list[ChangeRef]
+    newest_seen: datetime | None
+
+
+@dataclass
 class TickReport:
     seen: int = 0
     due: list[list[ChangeRef]] = field(default_factory=list)
@@ -124,6 +133,30 @@ class PollReviewRequests:
             self._clear_force(hit)
             report.started = set_key(refs)
         return report
+
+    def queue(self) -> list[QueueRow]:
+        """Open change requests I review, each with the status of its set (no host call beyond link parsing)."""
+        now = self.clock.now()
+        requested = {k[len(FORCE_PREFIX):] for k in self.s.settings.keys(FORCE_PREFIX)}
+        out = []
+        for connection in self.s.connections.list():
+            rows = self.s.change_requests.list_open(connection.id)
+            token = self.secrets.get(connection.id, "read")
+            host = self.hosts(connection, token) if token else None
+            links = {t.cr.ref: host.linked_refs(t.cr) for t in rows} if host else {}
+            set_of = {r: refs for refs in group_sets([t.cr for t in rows], self.ticket_key_regex, links) for r in refs}
+            for t in rows:
+                if not t.cr.i_am_reviewer:
+                    continue
+                refs = set_of[t.cr.ref]
+                st = self._status(refs, now, forced=False)
+                status = "unknown" if st is None else ("baseline" if st == ("reviewed", "baseline") else st[0])
+                is_requested = t.cr.ref.key in requested
+                if is_requested and status not in ("running", "reviewed"):
+                    status = "requested"
+                newest = newest_seen([self.s.change_requests.get(r).head_seen_at for r in refs])
+                out.append(QueueRow(t, status, is_requested, refs, newest))
+        return out
 
     # ------------------------------------------------------------------ gathering
     def _upsert(self, host: CodeHost, cr: ChangeRequest, now: datetime) -> None:
@@ -260,6 +293,15 @@ class PollReviewRequests:
                     and first.id not in known:
                 return True
         return False
+
+    def redo_allowed(self, refs: list[ChangeRef]) -> bool:
+        """Review now may redo this reviewed set (its review at these heads was undone)."""
+        return self._undone(refs)
+
+    def forced_refusal(self, refs: list[ChangeRef]) -> str | None:
+        """Why Review now would be refused for a set whose review at these heads failed; None when it may run."""
+        st = self._status(refs, self.clock.now(), forced=True)
+        return st[1] if st is not None and st[0] == "failed" else None
 
     def _undone(self, refs: list[ChangeRef]) -> bool:
         current = {r: self.s.change_requests.get(r).cr.head_sha for r in refs}

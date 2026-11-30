@@ -39,6 +39,7 @@ class Config:
     ticket_key_regex: str = DEFAULT_TICKET_KEY_REGEX
     cors_origins: tuple[str, ...] = ("http://localhost:5173",)
     dashboard_url: str | None = None  # [ui] dashboard_url: where "Open dashboard" points
+    herdr: bool = False  # run reviews in Herdr terminals instead of headless
     extensions: tuple[Extension, ...] = ()  # [extensions.<name>]: none ship enabled
     # Legacy single-host settings (removed with the legacy package).
     host: str | None = None
@@ -102,3 +103,25 @@ def load(home: Path | None = None) -> Config:
     if "cors_origins" in values:
         values["cors_origins"] = tuple(values["cors_origins"])
     return Config(home=home, config_dir=config_dir, data_dir=data_dir, **values)
+
+
+def api_token_path(cfg: Config) -> Path:
+    return cfg.config_dir / "api-token"
+
+
+def ensure_api_token(cfg: Config) -> str:
+    """The API bearer token in <config dir>/api-token (mode 0600), created with a random value on first use."""
+    import secrets
+
+    path = api_token_path(cfg)
+    if path.is_file():
+        token = path.read_text(encoding="utf-8").strip()
+        if token:
+            return token
+    path.parent.mkdir(parents=True, exist_ok=True)
+    token = secrets.token_urlsafe(32)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(token + "\n")
+    os.chmod(path, 0o600)
+    return token
