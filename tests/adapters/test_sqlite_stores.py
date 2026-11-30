@@ -1,0 +1,178 @@
+"""SQLite adapter: every store round-trips, keys are connection-scoped, no secrets."""
+import sqlite3
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from mergewise.adapters.storage.sqlite.db import open_db
+from mergewise.adapters.storage.sqlite.repos import SqliteStores
+from mergewise.application.ports.store import LessonRecord, StoredComment
+from mergewise.domain.change_request import ChangeRef, ChangeRequest
+from mergewise.domain.connection import Connection, RepoScope
+from mergewise.domain.finding import Outcome
+from mergewise.domain.review import Review, ReviewStatus, Verdict
+from mergewise.domain.review_set import set_key
+
+T0 = datetime(2026, 11, 30, 10, tzinfo=UTC)
+GL = ChangeRef("gl-1", "acme/api", 12)
+GH = ChangeRef("gh-2", "acme/api", 12)
+
+
+@pytest.fixture
+def db(tmp_path):
+    conn = open_db(tmp_path / "mergewise.sqlite")
+    yield conn
+    conn.close()
+
+
+@pytest.fixture(params=["sqlite", "memory"])
+def s(request, tmp_path):
+    """Every store test runs on SQLite and on the in-memory fakes, so use-case tests on fakes stay honest."""
+    if request.param == "memory":
+        from mergewise.application.testing.fakes import InMemoryStores
+        yield InMemoryStores()
+        return
+    conn = open_db(tmp_path / "s.sqlite")
+    yield SqliteStores(conn)
+    conn.close()
+
+
+def cr(ref=GL, head="H1", state="opened", title="t"):
+    return ChangeRequest(ref, title, "bob", f"https://x/{ref.repo}/{ref.number}", state, False, "feat", "main", "d",
+                         head, True)
+
+
+def conn_(cid="gl-1", kind="gitlab"):
+    return Connection(cid, kind, "https://gitlab.example.com/gitlab", "Work", "alice",
+                      RepoScope("selected", frozenset({"acme/api", "acme/web"})), T0, None, None,
+                      read_only=True, verified=True, scopes=("read_api", "read_repository"))
+
+
+def test_open_db_uses_wal_and_sets_user_version(db):
+    assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert db.execute("PRAGMA user_version").fetchone()[0] >= 1
+
+
+def test_migration_idempotent(tmp_path):
+    path = tmp_path / "m.sqlite"
+    first = open_db(path)
+    SqliteStores(first).settings.set("k", "v")
+    version = first.execute("PRAGMA user_version").fetchone()[0]
+    first.close()
+    again = open_db(path)
+    assert again.execute("PRAGMA user_version").fetchone()[0] == version
+    assert SqliteStores(again).settings.get("k") == "v"
+    again.close()
+
+
+def test_no_column_named_like_token(db):
+    tables = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+    for t in tables:
+        for col in db.execute(f"PRAGMA table_info({t})"):
+            assert "token" not in col[1].lower() and "secret" not in col[1].lower(), (t, col[1])
+
+
+def test_connections_round_trip_and_ids(s):
+    assert s.connections.next_id("gitlab") == "gl-1" and s.connections.next_id("github") == "gh-2"
+    c = conn_()
+    s.connections.add(c)
+    assert s.connections.get("gl-1") == c
+    with pytest.raises(ValueError):
+        s.connections.add(c)
+    changed = Connection(**{**c.__dict__, "label": "New", "last_error": "token-expired", "last_ok_at": T0,
+                            "scope": RepoScope("all")})
+    s.connections.save(changed)
+    assert s.connections.get("gl-1") == changed and s.connections.list() == [changed]
+    s.connections.remove("gl-1")
+    assert s.connections.get("gl-1") is None and s.connections.list() == []
+    assert s.connections.next_id("gitlab") == "gl-3"  # ids are never reused
+
+
+def test_two_connections_same_repo_number(s):
+    s.change_requests.upsert(cr(GL, title="gitlab one"), T0)
+    s.change_requests.upsert(cr(GH, title="github one"), T0)
+    assert s.change_requests.get(GL).cr.title == "gitlab one"
+    assert s.change_requests.get(GH).cr.title == "github one"
+    assert [r.cr.ref for r in s.change_requests.list_open("gh-2")] == [GH]
+    assert s.change_requests.mark_closed("gl-1", set()) == [GL]
+    assert s.change_requests.get(GH).cr.state == "opened"
+
+
+def test_change_request_head_seen_and_reviewed(s):
+    row = s.change_requests.upsert(cr(head="H1"), T0)
+    assert row.head_seen_at == T0 and row.last_reviewed_head is None and not row.baseline
+    assert s.change_requests.upsert(cr(head="H1"), T0 + timedelta(minutes=5)).head_seen_at == T0
+    s.change_requests.set_last_reviewed_head(GL, "H1", baseline=True)
+    row = s.change_requests.upsert(cr(head="H2"), T0 + timedelta(minutes=9))
+    assert row.head_seen_at == T0 + timedelta(minutes=9) and row.last_reviewed_head == "H1" and row.baseline
+    s.change_requests.set_head_seen_at(GL, T0)
+    assert s.change_requests.get(GL).head_seen_at == T0 and s.change_requests.get(GL).cr == cr(head="H2")
+
+
+def review(status=ReviewStatus.RUNNING, heads=None):
+    return Review(None, "auto", status, heads or {GL: "H1", GH: "H9"}, T0, mine_refs=(GL,))
+
+
+def test_reviews_round_trip_active_and_sets(s):
+    rid = s.reviews.add(review())
+    got = s.reviews.get(rid)
+    assert got.id == rid and got.heads == {GL: "H1", GH: "H9"} and got.mine_refs == (GL,)
+    assert s.reviews.active().id == rid
+    done = Review(**{**got.__dict__, "status": ReviewStatus.DONE, "verdict": Verdict.NEEDS_CHANGES,
+                     "finished_at": T0 + timedelta(minutes=9), "posted_at": T0, "nothing_landed": True,
+                     "terminal": "t7", "pid": 123, "summary_note_ids": ("n1", "n2"), "error": None})
+    s.reviews.update(done)
+    assert s.reviews.get(rid) == done and s.reviews.active() is None
+    rid2 = s.reviews.add(review(ReviewStatus.FAILED))
+    assert [r.id for r in s.reviews.list(limit=10)] == [rid2, rid]
+    assert [r.id for r in s.reviews.list(limit=10, before=rid2)] == [rid]
+    key = set_key([GL, GH])
+    assert [r.id for r in s.reviews.for_set(key)] == [rid2, rid]
+    assert s.reviews.set_heads(key) is None
+    s.reviews.save_set_heads(key, {GL: "H1", GH: "H9"})
+    assert s.reviews.set_heads(key) == {GL: "H1", GH: "H9"}
+
+
+def test_comments_round_trip_and_outcomes(s):
+    rid = s.reviews.add(review())
+    c = StoredComment(None, rid, GL, "d1", "n1", "a.py", 3, "rule-x", "correctness", "major", "high", "finding",
+                      "body", None, T0, "H1", "https://x/n1")
+    cid = s.comments.add(c)
+    assert s.comments.get(cid).ref == GL and s.comments.get(cid).body == "body"
+    assert [x.id for x in s.comments.for_review(rid)] == [cid] and [x.id for x in s.comments.open()] == [cid]
+    s.comments.set_outcome(cid, Outcome.ACCEPTED, T0, "reply n2: confirmed")
+    got = s.comments.get(cid)
+    assert (got.outcome, got.outcome_at, got.outcome_evidence) == (Outcome.ACCEPTED, T0, "reply n2: confirmed")
+    assert s.comments.open() == []
+
+
+def test_runs_settings_lessons(s):
+    r1 = s.runs.start("review", T0)
+    s.runs.finish(r1, T0 + timedelta(seconds=4), "seen=4 due=0", None)
+    r2 = s.runs.start("learn", T0 + timedelta(seconds=9))
+    assert [r.id for r in s.runs.recent()] == [r2, r1] and s.runs.recent()[1].result == "seen=4 due=0"
+    s.settings.set("force:gl-1:acme/api:12", "x")
+    s.settings.set("force:gh-2:acme/api:12", "y")
+    s.settings.set("paused", "1")
+    assert s.settings.keys("force:") == ["force:gh-2:acme/api:12", "force:gl-1:acme/api:12"]
+    s.settings.delete("paused")
+    assert s.settings.get("paused") is None
+    lid = s.lessons.add(LessonRecord(None, "gl-1", "acme/api", "lessons/gl-1/acme-api.md", "Conventions", "text",
+                                     (1, 2), T0))
+    assert s.lessons.get(lid).source_comment_ids == (1, 2)
+    s.lessons.mark_undone(lid, T0)
+    assert s.lessons.get(lid).undone_at == T0 and [x.id for x in s.lessons.list()] == [lid]
+
+
+def test_store_satisfies_ports(s):
+    from mergewise.application.ports import store as ports
+
+    for name, proto in [("connections", ports.ConnectionRepo), ("change_requests", ports.ChangeRequestRepo),
+                        ("reviews", ports.ReviewRepo), ("comments", ports.CommentRepo), ("runs", ports.RunRepo),
+                        ("settings", ports.SettingsRepo), ("lessons", ports.LessonRepo)]:
+        assert isinstance(getattr(s, name), proto), name
+
+
+def test_bad_status_rejected_by_schema(db):
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute("INSERT INTO reviews(set_key, kind, status, heads_json) VALUES ('k', 'auto', 'bogus', '{}')")
