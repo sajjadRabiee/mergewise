@@ -1,4 +1,4 @@
-"""Is a set due for a review now? A pure port of the legacy select.set_status / due_sets.
+"""Is a set due for a review now?
 
 The caller gathers the facts from the store (MemberState per member, SetHistory for the set) and this decides.
 """

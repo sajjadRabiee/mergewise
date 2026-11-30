@@ -1,5 +1,5 @@
-"""The outcome of one posted comment, decided from what happened after it was posted. A pure port of the legacy
-outcomes module; host adapters turn host events (replies, system notes, pushes, closes) into Events."""
+"""The outcome of one posted comment, decided from what happened after it was posted.
+Host adapters turn host events (replies, system notes, pushes, closes) into Events."""
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field

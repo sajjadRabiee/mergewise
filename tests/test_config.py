@@ -10,7 +10,7 @@ def test_defaults_under_home(tmp_path):
     assert cfg.config_dir == tmp_path and cfg.data_dir == tmp_path / "data"
     assert (cfg.port, cfg.tick_s, cfg.settle_s, cfg.review_timeout_s) == (8766, 300, 600, 1800)
     assert cfg.cors_origins == ("http://localhost:5173",)
-    assert cfg.host is None and cfg.user_id is None and cfg.dashboard_url is None
+    assert cfg.dashboard_url is None and cfg.extensions == () and cfg.herdr is False
 
 
 def test_env_home_used_when_no_argument(tmp_path, monkeypatch):
@@ -53,10 +53,10 @@ def test_unknown_ui_key_is_an_error(tmp_path):
 
 def test_config_toml_overrides(tmp_path):
     (tmp_path / "config.toml").write_text(
-        'port = 9000\ntick_s = 60\nsettle_s = 0\nhost = "gitlab.example.com"\nuser_id = 4242\n'
+        'port = 9000\ntick_s = 60\nsettle_s = 0\nherdr = true\n'
         'cors_origins = ["http://localhost:3000"]\nticket_key_regex = "ABC-[0-9]+"\n')
     cfg = config.load(tmp_path)
-    assert (cfg.port, cfg.tick_s, cfg.settle_s, cfg.host, cfg.user_id) == (9000, 60, 0, "gitlab.example.com", 4242)
+    assert (cfg.port, cfg.tick_s, cfg.settle_s, cfg.herdr) == (9000, 60, 0, True)
     assert cfg.cors_origins == ("http://localhost:3000",) and cfg.ticket_key_regex == "ABC-[0-9]+"
 
 

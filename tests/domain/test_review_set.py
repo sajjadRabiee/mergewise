@@ -1,4 +1,4 @@
-"""Ported from the legacy sets tests: cross-repo set grouping."""
+"""Cross-repo set grouping."""
 from mergewise.config import DEFAULT_TICKET_KEY_REGEX as RX
 from mergewise.domain.change_request import ChangeRef, ChangeRequest
 from mergewise.domain.review_set import group_sets, ticket_keys

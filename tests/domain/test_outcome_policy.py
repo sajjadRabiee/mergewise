@@ -1,4 +1,4 @@
-"""Ported from the legacy outcomes tests: the outcome of one posted comment."""
+"""The outcome of one posted comment."""
 from mergewise.domain.finding import Outcome
 from mergewise.domain.policies.classify import Event, FileDiff, decide, is_bot, line_touched
 

@@ -1,5 +1,5 @@
 """Rules shared by the poll tick, Retry and Review now: which review at a set's current heads blocks it, and when
-a failed one may be retried. Ported from the legacy select module."""
+a failed one may be retried."""
 from mergewise.domain.review import Review, ReviewStatus
 
 # record refusals that count the heads as reviewed: never retried at those heads

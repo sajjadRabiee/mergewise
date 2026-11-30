@@ -1,5 +1,5 @@
 """Record a finished review: check every rule, post each payload with the write token, persist. Also approve, retry
-and undo. A port of the legacy record module.
+and undo.
 
 Everything in a result is untrusted (change request text can steer the reviewer). Refusals post nothing and fail
 the review with the reason; not-mine, secret and hand-review refusals also count the start heads as reviewed, so

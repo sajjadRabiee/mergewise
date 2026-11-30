@@ -1,9 +1,136 @@
 # mergewise
 
-mergewise watches the GitHub pull requests and GitLab merge requests you are asked to review, waits for the
-author to stop pushing, runs a Claude Code review in a sandbox with a read-only token, and posts verified
-findings with a separate write token. It learns from how you and the authors reply. It runs as one local
-service with a versioned HTTP API (`/api/v1`, see `api/openapi.yaml`), a `mergewise` CLI, a separate web
-dashboard and a Herdr mod.
+mergewise reviews the GitLab merge requests and GitHub pull requests you are asked to review. It waits until the
+author stops pushing, runs a Claude Code review in a sandbox that holds only a read-only token, checks every finding
+before it is shown, and posts with a separate write token. It learns from how you and the authors reply. It runs as
+one local service per user, with a versioned HTTP API, a `mergewise` command, a web dashboard and a Herdr mod.
 
-**Status: pre-release.** The API contract is in place; the service is being built.
+**Status: pre-release.**
+
+## How it works
+
+- **Connections.** A connection is one account on one code host (gitlab.com, a self-hosted GitLab, github.com or
+  GitHub Enterprise). It has a read token (handed to the reviewer) and, optionally, a write token (used only by the
+  service to post). It watches all the repos the token can see, or a selected list.
+- **What gets reviewed.** Open change requests where you are a requested reviewer (on GitHub: requested, or already
+  reviewed by you), in watched repos. Drafts are skipped; your own change requests are reviewed when you add yourself
+  as a reviewer. Change requests in several repos that share a branch, a ticket key (`ABC-123`) or a link are reviewed
+  together as one change.
+- **When.** Every few minutes (`tick_s`), once the newest head is `settle_s` old. The first poll of a new connection
+  is its baseline: what is open then counts as reviewed, until a new push or "Review now".
+- **Review now.** Starts at once. Once a change request was reviewed, Review now reviews only what changed since
+  (`--full` for the whole change).
+- **Learning.** Replies to the comments mergewise posted are classified (accepted, rejected, answered); rules rejected
+  three times in a repo stop being posted there, and stated conventions become lessons the reviewer reads first.
+  Every automatic lesson can be undone.
+
+## Install
+
+Python 3.12 or newer, [Claude Code](https://claude.com/claude-code) (`claude` on your PATH), and git.
+
+```bash
+pipx install mergewise        # or: uv tool install mergewise
+mergewise init                # writes config.toml and the API token
+mergewise serve               # runs the service in the foreground
+mergewise service install     # or: run it at login (launchd on macOS, systemd user unit on Linux)
+```
+
+Config lives in `~/.config/mergewise` (or `$XDG_CONFIG_HOME/mergewise`), data in `~/.local/share/mergewise`; set
+`MERGEWISE_HOME` to keep both in one directory.
+
+## Add a connection
+
+Tokens are read from a hidden prompt (or stdin with `--token-stdin`, one per line), never from the command line.
+They are stored in the OS keyring; on a machine without one, set `MERGEWISE_TOKEN_<CONNECTION_ID>_READ` and
+`..._WRITE` in the service's environment.
+
+**GitLab** (gitlab.com or self-hosted, with a path prefix if any):
+
+```bash
+mergewise connections add --host gitlab --base-url https://gitlab.example.com --label Work --with-write
+```
+
+- Read token: a personal access token with `read_api` and `read_repository` only. A read token that can write is
+  refused.
+- Write token: `api`.
+
+**GitHub** (github.com, or `https://ghe.example.com` for GitHub Enterprise Server):
+
+```bash
+mergewise connections add --host github --base-url https://github.com --label GitHub --with-write
+```
+
+- Read token: a fine-grained token with **Contents: read** and **Pull requests: read**. GitHub does not report a
+  fine-grained token's permissions, so the dashboard shows it as "read-only not verified". A classic token is
+  accepted as the read token only if no scope can write (no `repo`, `public_repo`, `write:*`, `admin:*`, `delete*`).
+- Write token: **Pull requests: write** (fine-grained), or a classic token.
+
+Without a write token a connection reviews and keeps the findings but posts nothing.
+
+## Choose repos
+
+```bash
+mergewise repos ls gl-1 --query api                    # what the read token can see, * = watched
+mergewise connections scope gl-1 selected --repo acme/api --repo acme/web
+mergewise connections scope gl-1 all
+```
+
+## Everyday commands
+
+```bash
+mergewise status                       # service, connections, queue ("new changes" marks moved heads)
+mergewise review-now gl-1:acme/api:12  # the key is shown by `mergewise --json status`
+mergewise review-now gl-1:acme/api:12 --full
+mergewise reviews ls; mergewise reviews show 41; mergewise reviews log 41
+mergewise settings set --tick-s 300 --settle-s 600
+```
+
+## Dashboard, Herdr mod, interactive skill
+
+- **Dashboard**: the `mergewise-dashboard` repository (a web UI over the same API). Set `[ui] dashboard_url` in
+  `config.toml` so clients can link to it.
+- **Herdr mod**: the `mergewise-herdr` repository (status, queue and actions inside Herdr).
+- **Interactive skill**: `mergewise skill install` adds a Claude Code skill that reviews a change request on request,
+  lets you pick the findings, and posts them with `mergewise host post`.
+
+## Configuration (`config.toml`)
+
+```toml
+port = 8766                 # the API listens on 127.0.0.1 only
+tick_s = 300
+settle_s = 600
+review_timeout_s = 1800
+herdr = false               # run reviews in Herdr terminals instead of in the background
+cors_origins = ["http://localhost:5173"]
+ticket_key_regex = "..."    # what links change requests across repos (default: ABC-123 style keys)
+
+[ui]
+dashboard_url = "http://localhost:5173"
+
+[extensions.metrics]        # optional: a prompt fragment plus the tools, read paths and hosts it needs
+prompt_fragment = "Check the dashboards for every route the change touches."
+allowed_tools = ["mcp__metrics__query"]
+network_hosts = ["metrics.example.com"]
+```
+
+## Security model
+
+- The reviewer runs in Claude Code's sandbox: it writes only its work directory, reaches only the code host (and
+  extension hosts), cannot read credential files, and holds only the read token, in its environment.
+- The service posts, with the write token, only after checking the result: the members you review, the heads the
+  review read, no secret in any comment, no hand review in the meantime. A review is never posted twice.
+- The API binds `127.0.0.1`, checks the `Host` header and requires the bearer token in `<config dir>/api-token`
+  (mode 0600). No endpoint ever returns a token.
+
+See [docs/architecture.md](docs/architecture.md) and the API contract in [api/openapi.yaml](api/openapi.yaml).
+
+## Development
+
+```bash
+uv sync
+uv run pytest -q            # never contacts a code host, never starts claude
+uv run ruff check
+uv run mergewise dev-stub   # serves the openapi.yaml examples, for client development
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). License: [MIT](LICENSE).

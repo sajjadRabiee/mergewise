@@ -41,9 +41,6 @@ class Config:
     dashboard_url: str | None = None  # [ui] dashboard_url: where "Open dashboard" points
     herdr: bool = False  # run reviews in Herdr terminals instead of headless
     extensions: tuple[Extension, ...] = ()  # [extensions.<name>]: none ship enabled
-    # Legacy single-host settings (removed with the legacy package).
-    host: str | None = None
-    user_id: int | None = None
 
 
 _TOML_KEYS = {f.name for f in fields(Config)} - {"home", "config_dir", "data_dir", "dashboard_url", "extensions"}

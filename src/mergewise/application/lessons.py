@@ -1,5 +1,5 @@
 """Lessons: what the outcomes of posted comments teach, written to the reviewer's memory files, each undoable.
-A port of the legacy lessons module, keyed by connection and repo.
+Keyed by connection and repo.
 
 Text from replies and from the reviewer model is untrusted (other people wrote it, or steered it): it is only ever
 written quoted, attributed and made inert (no backticks, links, URLs or angle brackets).

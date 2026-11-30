@@ -1,4 +1,4 @@
-"""Record (post a finished review), approve, retry and undo, on fakes. Ported from the legacy record scenarios."""
+"""Record (post a finished review), approve, retry and undo, on fakes."""
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 

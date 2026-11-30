@@ -1,6 +1,6 @@
 """One review tick: refresh every connection's review requests, then start at most one due set.
 
-A port of the legacy review tick. Each connection is polled on its own: a revoked token or a failing host marks
+Each connection is polled on its own: a revoked token or a failing host marks
 only that connection (`last_error`) and the others still poll. A connection's first successful poll is its
 baseline: what is open then counts as reviewed (Review now can still start it).
 """

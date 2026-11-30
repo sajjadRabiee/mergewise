@@ -10,6 +10,7 @@ from mergewise import __version__
 from .api_client import ApiClient, ApiError
 from .commands import api as api_cmds
 from .commands import host as host_cmds
+from .commands import service as service_cmds
 from .commands import skill as skill_cmds
 
 
@@ -92,6 +93,12 @@ def build_parser() -> argparse.ArgumentParser:
     hpost.add_argument("ref")
     hpost.add_argument("payload")
     hsub.add_parser("approve", help="approve with the write token (interactive skill)").add_argument("ref")
+
+    service = sub.add_parser("service", help="run the service at login")
+    vsvc = service.add_subparsers(dest="action", required=True)
+    sin = vsvc.add_parser("install", help="write a launchd agent (macOS) or systemd user unit (Linux)")
+    sin.add_argument("--dir", help="where to write it (default: the service manager's user directory)")
+    sin.add_argument("--platform", help=argparse.SUPPRESS)
 
     skill = sub.add_parser("skill", help="the interactive Claude Code skill")
     ksub = skill.add_subparsers(dest="action", required=True)
@@ -178,13 +185,15 @@ def main(argv: list[str] | None = None, *, client=None, stdin=None, stdout=None,
 
         secrets = ChainSecretStore([KeyringSecretStore(), EnvSecretStore(environ)])
     in_review = environ.get("MERGEWISE_READ_TOKEN") and args.command == "host"
-    needs_api = args.command not in ("init", "skill") and not in_review
+    needs_api = args.command not in ("init", "skill", "service") and not in_review
     if client is None and needs_api:
         client = _default_client(args, environ)
     ctx = Context(client, stdin or sys.stdin, stdout, stderr, environ, args.json, host_factory, git, secrets)
     try:
         if args.command == "init":
             return _init(ctx)
+        if args.command == "service":
+            return service_cmds.install(ctx, args, _config(environ))
         return COMMANDS[(args.command, getattr(args, "action", None))](ctx, args)
     except host_cmds.UsageError as e:
         stderr.write(f"mergewise: {e}\n")

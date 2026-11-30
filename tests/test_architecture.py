@@ -59,3 +59,13 @@ def test_checker_catches_a_forbidden_import(tmp_path, monkeypatch):
     monkeypatch.setattr(__import__(__name__), "PKG", fake)
     found = violations("domain")
     assert len(found) == 3, found
+
+
+def test_no_legacy_imports():
+    assert not (PKG / "legacy").exists()
+    found = []
+    for path in sorted(PKG.rglob("*.py")):
+        for line, name in _imports(path):
+            if name and name.startswith("mergewise.legacy"):
+                found.append(f"{path.relative_to(PKG)}:{line}")
+    assert not found, found

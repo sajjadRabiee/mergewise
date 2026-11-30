@@ -1,4 +1,4 @@
-"""One review tick, on fakes. Ported from the legacy review-tick and select scenarios."""
+"""One review tick, on fakes."""
 import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
