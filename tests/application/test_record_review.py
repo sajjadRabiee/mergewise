@@ -206,14 +206,14 @@ def test_post_401_fails_restores_heads_and_pauses():
     w.record.record(w.rid, w.result(a=[comment()]))
     r = w.review()
     assert r.status == ReviewStatus.FAILED and r.error == "write-token" and r.nothing_landed
-    assert w.heads() == {A: None, B: None} and w.stores.settings.get("paused_reason") == "write-token"
+    assert w.heads() == {A: None, B: None} and w.stores.settings.get("paused_reason:gl-1") == "write-token"
 
 
 def test_fetch_401_with_write_token_is_write_token():
     w = World()
     w.host.fail["get_change_request"] = TokenExpired("gl-1")
     w.record.record(w.rid, w.result(a=[comment()]))
-    assert w.review().error == "write-token" and w.stores.settings.get("paused_reason") == "write-token"
+    assert w.review().error == "write-token" and w.stores.settings.get("paused_reason:gl-1") == "write-token"
 
 
 def test_partial_post_failure_keeps_heads_and_never_reposts():
@@ -487,3 +487,11 @@ def test_secrets_in_facts_and_refuted_are_never_stored():
     w.record.record(w.rid, replace(w.result(a=[comment()]), raw=raw))
     stored = str([e.payload for e in w.stores.events.unattached(("fact", "refuted"))])
     assert READ not in stored and SECRETISH not in stored and "plain fact" in stored
+
+
+def test_a_write_token_failure_pauses_only_its_connection():
+    w = World()
+    w.host.fail["post_inline"] = TokenExpired("gl-1")
+    w.record.record(w.rid, w.result(a=[comment()]))
+    assert w.stores.settings.get("paused_reason:gl-1") == "write-token"
+    assert w.stores.settings.get("paused_reason") is None

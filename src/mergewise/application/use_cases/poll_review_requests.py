@@ -49,7 +49,7 @@ class TickReport:
     started: str | None = None
     blocked: list[str] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
-    paused: str | None = None
+    paused: dict[str, str] | None = None  # connection id -> why it starts nothing (its write token failed)
 
 
 def baseline_key(connection_id: str) -> str:
@@ -121,11 +121,14 @@ class PollReviewRequests:
         report.seen = len(self.s.change_requests.list_open())
         report.due = order_due(candidates)
         report.blocked = [set_key(refs) for refs in report.due if set_key(refs) in blocked]
-        paused = self.s.settings.get(PAUSED_REASON)
-        if paused in WRITE_PAUSES:
-            report.paused = paused  # record could not post: start nothing until the write token works again
-            return report
-        startable = [refs for refs in report.due if set_key(refs) not in blocked]
+        from .service_settings import connection_pause_key
+
+        paused = {c.id: reason for c in self.s.connections.list()
+                  if (reason := self.s.settings.get(connection_pause_key(c.id))) in WRITE_PAUSES}
+        if paused:
+            report.paused = paused  # record could not post there: that connection starts nothing until fixed
+        startable = [refs for refs in report.due
+                     if set_key(refs) not in blocked and refs[0].connection_id not in paused]
         if startable and self.starter is not None:
             refs = startable[0]
             hit = forced_all.intersection(refs)

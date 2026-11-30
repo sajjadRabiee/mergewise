@@ -55,11 +55,11 @@ class ServiceSettings:
 
     def resume(self) -> None:
         self.repo.delete(PAUSED_BY_USER)
-        if self.repo.get(PAUSED_KEY) in ("write-token", "write-keychain"):
-            self.repo.delete(PAUSED_KEY)  # the user says the token is fixed; record pauses again if it is not
+        for key in [PAUSED_KEY, *self.repo.keys(PAUSED_KEY + ":")]:
+            self.repo.delete(key)  # the user says the tokens are fixed; record pauses again where they are not
 
     def paused(self) -> bool:
         return self.repo.get(PAUSED_BY_USER) is not None
 
     def pause_reason(self) -> str | None:
-        return self.repo.get(PAUSED_BY_USER) or self.repo.get(PAUSED_KEY)
+        return self.repo.get(PAUSED_BY_USER)

@@ -66,7 +66,7 @@ def test_a_locked_keyring_fails_the_review_instead_of_dropping_it(app):
     r = a.stores.reviews.get(rid)
     assert r.status == ReviewStatus.FAILED and r.error == "keychain" and not r.nothing_landed
     assert a.stores.change_requests.get(A).last_reviewed_head is None  # not counted as reviewed
-    assert a.stores.settings.get("paused_reason") == "write-keychain" and host.posted == []
+    assert a.stores.settings.get("paused_reason:gl-1") == "write-keychain" and host.posted == []
 
 
 def test_a_locked_keyring_is_a_connection_error_in_the_tick_and_state_still_answers(app):

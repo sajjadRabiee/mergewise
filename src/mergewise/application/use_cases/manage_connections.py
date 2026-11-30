@@ -44,11 +44,13 @@ def _error_code(exc: Exception) -> str:
 
 
 class ManageConnections:
-    def __init__(self, connections: ConnectionRepo, secrets: SecretStore, hosts: HostFactory, clock: Clock):
+    def __init__(self, connections: ConnectionRepo, secrets: SecretStore, hosts: HostFactory, clock: Clock,
+                 settings=None):
         self.connections = connections
         self.secrets = secrets
         self.hosts = hosts
         self.clock = clock
+        self.settings = settings
 
     # -- checks
     def _check_read(self, connection: Connection, token: str) -> tuple[str, TokenInfo]:
@@ -155,6 +157,10 @@ class ManageConnections:
             self.secrets.delete(c.id, "write")
         elif cmd.write_token is not UNSET:
             self.secrets.put(c.id, "write", str(cmd.write_token))
+        if cmd.write_token is not UNSET and self.settings is not None:
+            from .service_settings import connection_pause_key
+
+            self.settings.delete(connection_pause_key(c.id))  # a new write token ends this connection's pause
         self.connections.save(c)
         return view_of(c, self.secrets)
 

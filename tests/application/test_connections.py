@@ -28,7 +28,8 @@ class World:
             self.built.append((connection.id, token))
             return self.hosts[token]
 
-        self.manage = ManageConnections(self.stores.connections, self.secrets, factory, self.clock)
+        self.manage = ManageConnections(self.stores.connections, self.secrets, factory, self.clock,
+                                        self.stores.settings)
         self.watch = WatchRepos(self.stores.connections, self.secrets, factory)
 
 
@@ -231,3 +232,11 @@ def test_a_chosen_id_is_used_and_must_be_free():
     assert e.value.code == "id-taken"
     with pytest.raises(ConnectionRefused):
         add(w, id="Bad:Id")
+
+
+def test_updating_the_write_token_clears_the_connections_pause():
+    w = world()
+    add(w, write_token=WRITE)
+    w.stores.settings.set("paused_reason:gl-1", "write-token")
+    w.manage.update_connection("gl-1", UpdateConnection(write_token=WRITE))
+    assert w.stores.settings.get("paused_reason:gl-1") is None

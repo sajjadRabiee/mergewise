@@ -223,3 +223,11 @@ def test_review_now_bad_scope(api):
     api.seed()
     status, _body = api.call("POST", f"/change-requests/{api.ref_path()}/review-now", {"scope": "everything"})
     assert status == 422
+
+
+def test_resume_clears_every_connection_pause(api):
+    api.seed()
+    api.app.stores.settings.set("paused_reason:gl-1", "write-token")
+    assert api.call("GET", "/connections")[1][0]["paused_reason"] == "write-token"
+    api.call("POST", "/service/resume")
+    assert api.call("GET", "/connections")[1][0]["paused_reason"] is None

@@ -288,11 +288,21 @@ def test_failed_review_at_heads_is_not_retried_until_a_new_push():
 
 
 @pytest.mark.parametrize("reason", ["write-token", "write-keychain"])
-def test_write_token_pause_starts_nothing(reason):
+def test_write_token_pause_starts_nothing_on_that_connection(reason):
     w = live(cr(A))
-    w.stores.settings.set("paused_reason", reason)
+    w.stores.settings.set("paused_reason:gl-1", reason)
     report = settled(w)
-    assert report.started is None and report.due == [[A]] and report.paused == reason
+    assert report.started is None and report.due == [[A]] and report.paused == {"gl-1": reason}
+
+
+def test_a_paused_connection_does_not_stop_the_others():
+    gl, gh = fakes.FakeCodeHost(), fakes.FakeCodeHost()
+    w = World(gl, gh)
+    w.tick()
+    G = ChangeRef("gh-2", "acme/api", 1)
+    gl.review_requests, gh.review_requests = [cr(A)], [cr(G)]
+    w.stores.settings.set("paused_reason:gl-1", "write-token")
+    assert settled(w).started == set_key([G])
 
 
 def test_busy_starter_starts_nothing_and_keeps_review_now():

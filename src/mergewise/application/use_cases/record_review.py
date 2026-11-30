@@ -26,6 +26,7 @@ from mergewise.domain.review_set import set_key
 from .errors import Conflict, NotFound
 from .manage_connections import HostFactory
 from .review_rules import retry_refusal
+from .service_settings import connection_pause_key
 
 PAUSED_REASON = "paused_reason"
 FALLBACK_TITLE = "### File-level / unpinnable notes"
@@ -241,7 +242,7 @@ class RecordReview:
             self._restore(review, snap)
         self._finish(current, ReviewStatus.FAILED, "write-token", nothing_landed=current.posted_at is not None
                      and nothing)
-        self.s.settings.set(PAUSED_REASON, "write-token")
+        self.s.settings.set(connection_pause_key(next(iter(review.heads)).connection_id), "write-token")
         return RecordReport(review.id, ReviewStatus.FAILED, error="write-token")
 
     def _known_note_ids(self) -> set[str]:
@@ -272,7 +273,8 @@ class RecordReview:
             review = self.s.reviews.get(review_id)
             if review is not None and review.status == ReviewStatus.RUNNING:
                 self._finish(review, ReviewStatus.FAILED, "keychain")  # not counted as reviewed: Retry it later
-            self.s.settings.set(PAUSED_REASON, "write-keychain")
+            if review is not None and review.heads:
+                self.s.settings.set(connection_pause_key(next(iter(review.heads)).connection_id), "write-keychain")
             return RecordReport(review_id, ReviewStatus.FAILED, error="keychain")
 
     def _record(self, review_id: int, result: ReviewResult) -> RecordReport:

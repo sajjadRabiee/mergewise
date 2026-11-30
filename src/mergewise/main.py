@@ -213,7 +213,7 @@ def build_app(cfg: config_mod.Config, *, hosts=None, agent=None, secrets=None, c
     app = App(
         config=cfg, port=cfg.port if port is None else port, stores=stores, secrets=secrets, clock=clock,
         api_token=config_mod.ensure_api_token(cfg), bus=EventBus(), settings=settings,
-        connections=ManageConnections(stores.connections, secrets, hosts, clock),
+        connections=ManageConnections(stores.connections, secrets, hosts, clock, stores.settings),
         watch=WatchRepos(stores.connections, secrets, hosts),
         poll=PollReviewRequests(stores, secrets, hosts, clock, settle_s=settings.settle_s,
                                 ticket_key_regex=cfg.ticket_key_regex, starter=run_review.start),
