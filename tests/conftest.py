@@ -2,7 +2,12 @@ import os
 import tempfile
 from pathlib import Path
 
+import keyring
+import keyring.backends.fail
 import pytest
+
+# No test may read or write the real OS keychain: any keyring call that is not given an explicit backend fails.
+keyring.set_keyring(keyring.backends.fail.Keyring())
 
 # Module-level config loads (the legacy package) must never read the real config or data dirs: point
 # MERGEWISE_HOME at a session temp dir before any test module is imported.
