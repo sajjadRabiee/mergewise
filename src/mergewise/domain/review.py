@@ -18,6 +18,7 @@ class ReviewStatus(StrEnum):
     SKIPPED_CLOSED = "skipped-closed"
     SKIPPED_HEAD_MOVED = "skipped-head-moved"
     BASELINE = "baseline"
+    UNDONE = "undone"  # done, then undone: unreplied notes deleted, heads still count as reviewed
 
 
 class Verdict(StrEnum):

@@ -182,3 +182,14 @@ def test_service_status_has_todays_counts(doc):
     today = status["properties"]["today"]
     assert set(today["required"]) == {"reviewed", "comments", "failed"}
     assert all(today["properties"][k]["type"] == "integer" for k in today["required"])
+
+
+def test_undo_contract(doc):
+    assert "undone" in doc["components"]["schemas"]["ReviewStatus"]["enum"]
+    op = doc["paths"]["/reviews/{id}/undo"]["post"]
+    ok = op["responses"]["200"]["content"]["application/json"]
+    assert ok["schema"] == {"$ref": "#/components/schemas/UndoResult"}
+    undo = doc["components"]["schemas"]["UndoResult"]
+    assert set(undo["required"]) == {"deleted", "kept_with_replies"}
+    assert undo["properties"]["kept_with_replies"]["items"]["type"] == "string"
+    assert "no-write-token" in str(op["responses"]["409"]) or "no-write-token" in op["description"]

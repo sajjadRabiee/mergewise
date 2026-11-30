@@ -196,3 +196,33 @@ def test_known_note_ids_and_reviews_with_ref(s):
     assert s.comments.note_ids() == {"n1"} and s.reviews.summary_note_ids() == {"s1"}
     assert [r.id for r in s.reviews.with_ref(GL)] == [rid]
     assert s.reviews.with_ref(ChangeRef("gl-1", "acme/api", 1)) == []
+
+
+def test_undone_status_round_trips(s):
+    rid = s.reviews.add(review(ReviewStatus.UNDONE))
+    assert s.reviews.get(rid).status == ReviewStatus.UNDONE
+
+
+def test_migration_from_v1_keeps_reviews(tmp_path):
+    import sqlite3 as sq
+
+    from mergewise.adapters.storage.sqlite import db as dbmod
+
+    path = tmp_path / "v1.sqlite"
+    conn = sq.connect(path)
+    sql = dict(dbmod._migrations())[1]
+    for stmt in dbmod._statements(sql):
+        conn.execute(stmt)
+    conn.execute("PRAGMA user_version = 1")
+    conn.execute("INSERT INTO reviews(set_key, kind, status, heads_json) VALUES ('k', 'auto', 'done', '{}')")
+    conn.execute("INSERT INTO comments(review_id, connection_id, repo, number, severity, confidence, kind, body) "
+                 "VALUES (1, 'gl-1', 'acme/api', 1, 'nit', 'low', 'finding', 'b')")
+    conn.commit()
+    conn.close()
+    upgraded = open_db(path)
+    assert upgraded.execute("SELECT status FROM reviews").fetchall()[0][0] == "done"
+    upgraded.execute("UPDATE reviews SET status = 'undone'")
+    assert upgraded.execute("SELECT count(*) FROM comments").fetchone()[0] == 1
+    assert upgraded.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    assert upgraded.execute("PRAGMA foreign_key_check").fetchall() == []
+    upgraded.close()

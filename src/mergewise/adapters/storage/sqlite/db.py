@@ -19,7 +19,9 @@ def open_db(path: Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout = 5000")
     conn.execute("PRAGMA journal_mode = WAL")
-    conn.execute("PRAGMA foreign_keys = ON")
+    # Foreign keys stay off while migrating: a table rebuild (drop, rename) must not cascade or fail on references.
+    # They are checked once every migration has run, then switched on for the life of the connection.
+    conn.execute("PRAGMA foreign_keys = OFF")
     version = conn.execute("PRAGMA user_version").fetchone()[0]
     for number, sql in _migrations():
         if number <= version:
@@ -28,11 +30,15 @@ def open_db(path: Path) -> sqlite3.Connection:
         try:
             for statement in _statements(sql):
                 conn.execute(statement)
+            broken = conn.execute("PRAGMA foreign_key_check").fetchall()
+            if broken:
+                raise sqlite3.IntegrityError(f"migration {number} broke {len(broken)} foreign keys")
             conn.execute(f"PRAGMA user_version = {number}")
             conn.execute("COMMIT")
         except BaseException:
             conn.execute("ROLLBACK")
             raise
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 

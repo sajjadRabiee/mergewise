@@ -571,17 +571,28 @@ paths:
     post:
       tags: [reviews]
       operationId: undoReview
-      summary: Delete the notes this review posted and forget it, so its set can be reviewed again.
+      summary: Undo a done review.
+      description: |
+        Deletes the notes this review posted that have no replies from anyone else (the summary note too, under
+        the same rule); a note with replies is kept and listed in `kept_with_replies`. The review becomes
+        `undone`. Its heads still count as reviewed, so nothing re-reviews it until a new push or Review now.
+        Only a `done` review can be undone, and it needs the connection's write token: otherwise 409 with code
+        `conflict` or `no-write-token`.
       responses:
         "200":
           description: Undone.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/Ok"}
-              example: {ok: true}
+              schema: {$ref: "#/components/schemas/UndoResult"}
+              example: {deleted: 3, kept_with_replies: ["502"]}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {$ref: "#/components/responses/Conflict"}
+        "409":
+          description: The review is not done, or the connection has no write token.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example: {error: {code: no-write-token, message: the connection has no write token}}
         "502": {$ref: "#/components/responses/HostError"}
 
   /check-now:
@@ -988,7 +999,21 @@ components:
 
     ReviewStatus:
       type: string
-      enum: [queued, running, done, stalled, failed, skipped-closed, skipped-head-moved, baseline]
+      enum: [queued, running, done, stalled, failed, skipped-closed, skipped-head-moved, baseline, undone]
+      description: |
+        `undone`: the review was done and then undone; the notes it posted that nobody replied to were deleted,
+        and its heads still count as reviewed (Review now re-reviews them).
+
+    UndoResult:
+      type: object
+      required: [deleted, kept_with_replies]
+      additionalProperties: false
+      properties:
+        deleted: {type: integer, minimum: 0, description: Notes deleted on the host.}
+        kept_with_replies:
+          type: array
+          items: {type: string}
+          description: Ids of notes this review posted that were kept because someone replied to them.
 
     Verdict:
       type: [string, "null"]
