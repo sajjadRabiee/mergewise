@@ -10,6 +10,7 @@ from mergewise import __version__
 from .api_client import ApiClient, ApiError
 from .commands import api as api_cmds
 from .commands import host as host_cmds
+from .commands import skill as skill_cmds
 
 
 @dataclass
@@ -88,6 +89,12 @@ def build_parser() -> argparse.ArgumentParser:
     hpost = hsub.add_parser("post", help="post a picked payload with the write token (interactive skill)")
     hpost.add_argument("ref")
     hpost.add_argument("payload")
+    hsub.add_parser("approve", help="approve with the write token (interactive skill)").add_argument("ref")
+
+    skill = sub.add_parser("skill", help="the interactive Claude Code skill")
+    ksub = skill.add_subparsers(dest="action", required=True)
+    kin = ksub.add_parser("install", help="install it into a Claude Code skills directory")
+    kin.add_argument("--dir", default="~/.claude/skills")
     return parser
 
 
@@ -101,7 +108,8 @@ COMMANDS = {
     ("reviews", "log"): api_cmds.reviews_log, ("settings", "get"): api_cmds.settings_get,
     ("settings", "set"): api_cmds.settings_set,
     ("host", "fetch"): host_cmds.fetch, ("host", "threads"): host_cmds.threads, ("host", "clone"): host_cmds.clone,
-    ("host", "post"): host_cmds.post,
+    ("host", "post"): host_cmds.post, ("host", "approve"): host_cmds.approve,
+    ("skill", "install"): skill_cmds.install,
 }
 
 
@@ -158,13 +166,14 @@ def main(argv: list[str] | None = None, *, client=None, stdin=None, stdout=None,
         from mergewise.adapters.hosts.registry import build_host
 
         host_factory = build_host
-    if secrets is None and args.command == "host" and args.action == "post":
+    if secrets is None and args.command == "host":
         from mergewise.adapters.secrets.chain import ChainSecretStore
         from mergewise.adapters.secrets.env_store import EnvSecretStore
         from mergewise.adapters.secrets.keyring_store import KeyringSecretStore
 
         secrets = ChainSecretStore([KeyringSecretStore(), EnvSecretStore(environ)])
-    needs_api = not (args.command == "host" and args.action != "post") and args.command != "init"
+    in_review = environ.get("MERGEWISE_READ_TOKEN") and args.command == "host"
+    needs_api = args.command not in ("init", "skill") and not in_review
     if client is None and needs_api:
         client = _default_client(args, environ)
     ctx = Context(client, stdin or sys.stdin, stdout, stderr, environ, args.json, host_factory, git, secrets)

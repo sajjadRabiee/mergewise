@@ -154,9 +154,21 @@ def test_host_fetch_uses_env_token_not_api():
     assert data["changes"][0]["old_path"] == "a.py" and "tok-SECRET" not in out.getvalue()
 
 
-def test_host_verbs_refuse_without_reviewer_env():
-    code, _, err = run(["host", "fetch", A.key], env={}, host=fake_host())
-    assert code == 2 and "MERGEWISE_READ_TOKEN" in err
+def test_host_verbs_need_the_whole_reviewer_env_inside_a_review():
+    code, _, err = run(["host", "fetch", A.key], env={"MERGEWISE_READ_TOKEN": "t"}, host=fake_host(), client=Boom())
+    assert code == 2 and "MERGEWISE_CONNECTION_ID" in err
+
+
+def test_host_verbs_outside_a_review_need_a_known_connection():
+    rec = Recorder({("GET", "/connections"): (200, [])})
+    code, _, err = run(["host", "fetch", A.key], env={}, host=fake_host(),
+                       client=ApiClient("http://x", "t", transport=rec), secrets=fakes.InMemorySecretStore())
+    assert code == 2 and "no connection gl-1" in err
+
+
+def test_the_suite_cannot_reach_a_real_service():
+    with pytest.raises(AssertionError):
+        ApiClient("http://127.0.0.1:8766/api/v1", "t").call("GET", "/connections")
 
 
 def test_host_threads():
