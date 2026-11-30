@@ -116,9 +116,14 @@ No token is ever returned by the API, written to a log line or stored in SQLite.
 
 ## Runtime
 
-- Config dir and data dir come from `platformdirs` (`mergewise`), both overridable with `MERGEWISE_HOME`.
-- `config.toml` holds the tick, settle window, port (default `8766`), timeouts, CORS origins and the regex that
-  links change requests across repos into one review set (ticket keys in branch names).
+- **Config dir:** `$MERGEWISE_HOME` if set, else `$XDG_CONFIG_HOME/mergewise`, else `~/.config/mergewise`.
+  **Data dir:** `$MERGEWISE_HOME/data` if set, else `$XDG_DATA_HOME/mergewise`, else `~/.local/share/mergewise`.
+  This holds on macOS and Linux alike; only Windows (without `MERGEWISE_HOME`) uses `platformdirs`.
+- `<config dir>/config.toml` holds the tick, settle window, port (default `8766`), timeouts, CORS origins, the
+  regex that links change requests across repos into one review set (ticket keys in branch names), and
+  `[ui] dashboard_url` (reported as `service.dashboard_url` in `/state`, for "Open dashboard").
+- A review's reviewer process runs headless or in a Herdr terminal; `ReviewRow.session` names it so a client can
+  focus it.
 - The service binds `127.0.0.1` only, checks the `Host` header, and requires the bearer token from
-  `<config dir>/api-token` (mode 0600) on every request except `GET /health`.
+  `<config dir>/api-token` (mode 0600, written on first start) on every request except `GET /health`.
 - `mergewise dev-stub` serves the examples in `api/openapi.yaml`, for building clients without the service.

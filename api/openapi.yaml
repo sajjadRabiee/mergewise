@@ -67,6 +67,8 @@ paths:
                   pause_reason: null
                   next_tick_at: "2026-11-30T10:05:00Z"
                   running_review_id: 42
+                  dashboard_url: http://localhost:5173
+                  today: {reviewed: 3, comments: 7, failed: 0}
                   settings: {tick_s: 300, settle_s: 600, review_timeout_s: 1800}
                 connections:
                   - id: gl-1
@@ -132,10 +134,11 @@ paths:
                     started_at: "2026-11-30T09:52:00Z"
                     finished_at: null
                     members:
-                      - {ref: "gl-1:acme/api:12", display_ref: "acme/api!12", title: Add rate limits to the export endpoint, head: 9f2c1ab0}
-                      - {ref: "gl-1:acme/web:31", display_ref: "acme/web!31", title: Show the export limit, head: 0b77e5d1}
+                      - {ref: "gl-1:acme/api:12", connection_id: gl-1, host_kind: gitlab, can_write: true, display_ref: "acme/api!12", title: Add rate limits to the export endpoint, head: 9f2c1ab0}
+                      - {ref: "gl-1:acme/web:31", connection_id: gl-1, host_kind: gitlab, can_write: true, display_ref: "acme/web!31", title: Show the export limit, head: 0b77e5d1}
                     comment_count: 0
                     nothing_landed: false
+                    session: {kind: herdr, terminal: t7}
                     error: null
                   - id: 41
                     kind: auto
@@ -144,9 +147,10 @@ paths:
                     started_at: "2026-11-30T08:10:00Z"
                     finished_at: "2026-11-30T08:21:40Z"
                     members:
-                      - {ref: "gh-2:acme/cli:5", display_ref: "acme/cli#5", title: Retry failed uploads, head: c3a9f001}
+                      - {ref: "gh-2:acme/cli:5", connection_id: gh-2, host_kind: github, can_write: false, display_ref: "acme/cli#5", title: Retry failed uploads, head: c3a9f001}
                     comment_count: 2
                     nothing_landed: false
+                    session: null
                     error: null
                 runs:
                   - {id: 310, job: review, started_at: "2026-11-30T10:00:00Z", finished_at: "2026-11-30T10:00:04Z", result: "seen=4 due=0", error: null}
@@ -454,9 +458,10 @@ paths:
                   started_at: "2026-11-30T08:10:00Z"
                   finished_at: "2026-11-30T08:21:40Z"
                   members:
-                    - {ref: "gh-2:acme/cli:5", display_ref: "acme/cli#5", title: Retry failed uploads, head: c3a9f001}
+                    - {ref: "gh-2:acme/cli:5", connection_id: gh-2, host_kind: github, can_write: false, display_ref: "acme/cli#5", title: Retry failed uploads, head: c3a9f001}
                   comment_count: 2
                   nothing_landed: false
+                  session: null
                   error: null
         "401": {$ref: "#/components/responses/Unauthorized"}
 
@@ -481,9 +486,10 @@ paths:
                 started_at: "2026-11-30T08:10:00Z"
                 finished_at: "2026-11-30T08:21:40Z"
                 members:
-                  - {ref: "gh-2:acme/cli:5", display_ref: "acme/cli#5", title: Retry failed uploads, head: c3a9f001}
+                  - {ref: "gh-2:acme/cli:5", connection_id: gh-2, host_kind: github, can_write: false, display_ref: "acme/cli#5", title: Retry failed uploads, head: c3a9f001}
                 comment_count: 2
                 nothing_landed: false
+                session: null
                 error: null
                 comments:
                   - id: 901
@@ -989,17 +995,32 @@ components:
 
     ReviewMember:
       type: object
-      required: [ref, display_ref, title, head]
+      required: [ref, connection_id, host_kind, can_write, display_ref, title, head]
       additionalProperties: false
       properties:
         ref: {type: string}
+        connection_id: {$ref: "#/components/schemas/ConnectionIdValue"}
+        host_kind: {$ref: "#/components/schemas/HostKind"}
+        can_write: {type: boolean, description: "The member's connection has a write token (approve and posting work)."}
         display_ref: {type: string}
         title: {type: [string, "null"]}
         head: {type: string, description: Short head SHA the review ran at.}
 
+    ReviewSession:
+      type: [object, "null"]
+      description: |
+        Where the review's reviewer process runs, so a client can focus it. `herdr`: in a Herdr terminal, named by
+        `terminal`. `headless`: a background process (`terminal` is null). Null when no process was started.
+      required: [kind, terminal]
+      additionalProperties: false
+      properties:
+        kind: {type: string, enum: [herdr, headless]}
+        terminal: {type: [string, "null"], description: The Herdr terminal id when `kind` is `herdr`.}
+
     ReviewRow:
       type: object
-      required: [id, kind, status, verdict, started_at, finished_at, members, comment_count, nothing_landed, error]
+      required: [id, kind, status, verdict, started_at, finished_at, members, comment_count, nothing_landed, session,
+                 error]
       properties:
         id: {type: integer}
         kind: {type: string, enum: [auto, manual]}
@@ -1012,6 +1033,7 @@ components:
           items: {$ref: "#/components/schemas/ReviewMember"}
         comment_count: {type: integer}
         nothing_landed: {type: boolean, description: Posting started but every post failed.}
+        session: {$ref: "#/components/schemas/ReviewSession"}
         error: {type: [string, "null"]}
 
     Comment:
@@ -1104,13 +1126,25 @@ components:
 
     ServiceStatus:
       type: object
-      required: [paused, pause_reason, next_tick_at, running_review_id, settings]
+      required: [paused, pause_reason, next_tick_at, running_review_id, dashboard_url, today, settings]
       additionalProperties: false
       properties:
         paused: {type: boolean}
         pause_reason: {type: [string, "null"]}
         next_tick_at: {type: [string, "null"], format: date-time}
-        running_review_id: {type: [integer, "null"]}
+        running_review_id: {type: [integer, "null"], description: The review running now, if any.}
+        dashboard_url:
+          type: [string, "null"]
+          description: Where the dashboard is served (config.toml `[ui] dashboard_url`); null when not configured.
+        today:
+          type: object
+          description: Counts for the service's local calendar day, computed by the service so every client agrees.
+          required: [reviewed, comments, failed]
+          additionalProperties: false
+          properties:
+            reviewed: {type: integer, minimum: 0, description: Reviews that finished `done` today.}
+            comments: {type: integer, minimum: 0, description: Comments posted today.}
+            failed: {type: integer, minimum: 0, description: Reviews that ended `failed` or `stalled` today.}
         settings: {$ref: "#/components/schemas/Settings"}
 
     State:

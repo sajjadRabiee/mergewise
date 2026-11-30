@@ -149,3 +149,36 @@ def _rebase(node):
     if isinstance(node, list):
         return [_rebase(v) for v in node]
     return node
+
+
+def test_review_session_lets_clients_focus_the_terminal(doc):
+    schemas = doc["components"]["schemas"]
+    assert "session" in schemas["ReviewRow"]["required"]
+    session = schemas["ReviewSession"]
+    assert session["type"] == ["object", "null"]
+    assert session["properties"]["kind"]["enum"] == ["herdr", "headless"]
+    assert session["properties"]["terminal"]["type"] == ["string", "null"]
+    detail = doc["paths"]["/reviews/{id}"]["get"]["responses"]["200"]["content"]["application/json"]["example"]
+    assert "session" in detail
+
+
+def test_service_status_has_running_review_and_dashboard_url(doc):
+    status = doc["components"]["schemas"]["ServiceStatus"]
+    assert {"running_review_id", "dashboard_url"} <= set(status["required"])
+    assert status["properties"]["running_review_id"]["type"] == ["integer", "null"]
+    assert status["properties"]["dashboard_url"]["type"] == ["string", "null"]
+
+
+def test_review_member_knows_its_connection_and_write_access(doc):
+    member = doc["components"]["schemas"]["ReviewMember"]
+    assert {"connection_id", "host_kind", "can_write"} <= set(member["required"])
+    assert member["properties"]["host_kind"] == {"$ref": "#/components/schemas/HostKind"}
+    assert member["properties"]["can_write"]["type"] == "boolean"
+
+
+def test_service_status_has_todays_counts(doc):
+    status = doc["components"]["schemas"]["ServiceStatus"]
+    assert "today" in status["required"]
+    today = status["properties"]["today"]
+    assert set(today["required"]) == {"reviewed", "comments", "failed"}
+    assert all(today["properties"][k]["type"] == "integer" for k in today["required"])
