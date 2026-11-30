@@ -51,7 +51,7 @@ class ServiceSettings:
 
     # -- pause: by the user (no new ticks), or by record (write token broken: no new starts)
     def pause(self, reason: str | None) -> None:
-        self.repo.set(PAUSED_BY_USER, reason or "paused")
+        self.repo.set(PAUSED_BY_USER, reason or "")  # "" = paused without a reason
 
     def resume(self) -> None:
         self.repo.delete(PAUSED_BY_USER)
@@ -62,4 +62,4 @@ class ServiceSettings:
         return self.repo.get(PAUSED_BY_USER) is not None
 
     def pause_reason(self) -> str | None:
-        return self.repo.get(PAUSED_BY_USER)
+        return self.repo.get(PAUSED_BY_USER) or None

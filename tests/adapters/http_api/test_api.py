@@ -247,3 +247,10 @@ def test_resume_clears_every_connection_pause(api):
     assert api.call("GET", "/connections")[1][0]["paused_reason"] == "write-token"
     api.call("POST", "/service/resume")
     assert api.call("GET", "/connections")[1][0]["paused_reason"] is None
+
+
+@pytest.mark.parametrize("body", [None, {}])
+def test_pause_without_a_reason_reports_null(api, body):
+    assert api.call("POST", "/service/pause", body)[1] == {"paused": True}
+    service = api.call("GET", "/state")[1]["service"]
+    assert service["paused"] is True and service["pause_reason"] is None

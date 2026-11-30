@@ -1224,7 +1224,9 @@ components:
       additionalProperties: false
       properties:
         paused: {type: boolean}
-        pause_reason: {type: [string, "null"]}
+        pause_reason:
+          type: [string, "null"]
+          description: The reason given when the service was paused; null when not paused, and null when paused without a reason.
         next_tick_at: {type: [string, "null"], format: date-time}
         running_review_id: {type: [integer, "null"], description: The review running now, if any.}
         dashboard_url:

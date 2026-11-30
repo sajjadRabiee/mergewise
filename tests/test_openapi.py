@@ -215,3 +215,8 @@ def test_review_hardening_contract(doc):
     add = doc["paths"]["/connections"]["post"]
     assert "keyring-unavailable" in str(add["responses"]["422"])
     assert "head-moved" in str(doc["paths"]["/change-requests/{ref}/approve"]["post"]["responses"]["409"])
+
+
+def test_pause_reason_documents_null(doc):
+    desc = doc["components"]["schemas"]["ServiceStatus"]["properties"]["pause_reason"]["description"]
+    assert "null when paused without a reason" in desc
