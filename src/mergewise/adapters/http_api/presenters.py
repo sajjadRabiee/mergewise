@@ -49,18 +49,22 @@ class Presenter:
             return False
 
     # -- connections
-    @staticmethod
-    def connection(v: ConnectionView) -> dict:
+    def paused(self, connection_id: str) -> str | None:
+        from mergewise.application.use_cases.service_settings import connection_pause_key
+
+        return self.app.stores.settings.get(connection_pause_key(connection_id))
+
+    def connection(self, v: ConnectionView) -> dict:
         return {"id": v.id, "host_kind": v.host_kind, "base_url": v.base_url, "label": v.label, "account": v.account,
                 "scope": v.scope, "repos": list(v.repos), "has_write_token": v.has_write_token,
                 "read_only": v.read_only, "verified": v.verified, "scopes": list(v.scopes),
-                "created_at": ts(v.created_at), "last_ok_at": ts(v.last_ok_at), "last_error": v.last_error}
+                "created_at": ts(v.created_at), "last_ok_at": ts(v.last_ok_at), "last_error": v.last_error,
+                "paused_reason": self.paused(v.id)}
 
-    @staticmethod
-    def connection_summary(v: ConnectionView) -> dict:
-        full = Presenter.connection(v)
+    def connection_summary(self, v: ConnectionView) -> dict:
+        full = self.connection(v)
         return {k: full[k] for k in ("id", "host_kind", "base_url", "label", "account", "scope", "has_write_token",
-                                     "read_only", "verified", "last_ok_at", "last_error")}
+                                     "read_only", "verified", "last_ok_at", "last_error", "paused_reason")}
 
     @staticmethod
     def test_result(r: TestResult) -> dict:

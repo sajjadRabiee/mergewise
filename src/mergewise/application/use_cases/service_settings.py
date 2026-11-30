@@ -7,6 +7,11 @@ TICK_KEY, SETTLE_KEY = "setting:tick_s", "setting:settle_s"
 PAUSED_KEY, PAUSED_BY_USER = "paused_reason", "service_paused"
 
 
+def connection_pause_key(connection_id: str) -> str:
+    """Per connection: posting failed with its write token, so it starts no new reviews."""
+    return f"{PAUSED_KEY}:{connection_id}"
+
+
 def _choice(v, choices) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and v in choices
 

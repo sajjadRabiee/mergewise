@@ -205,3 +205,13 @@ def test_review_changes_contract(doc):
     body = doc["components"]["schemas"]["ReviewNowRequest"]
     assert body["properties"]["scope"]["enum"] == ["changes", "full"]
     assert "nothing-new" in str(op["responses"]["409"])
+
+
+def test_review_hardening_contract(doc):
+    s = doc["components"]["schemas"]
+    assert s["ConnectionCreate"]["properties"]["id"]["$ref"] == "#/components/schemas/ConnectionIdValue"
+    for name in ("Connection", "ConnectionSummary"):
+        assert "paused_reason" in s[name]["required"] and s[name]["properties"]["paused_reason"]["type"] == ["string", "null"]
+    add = doc["paths"]["/connections"]["post"]
+    assert "keyring-unavailable" in str(add["responses"]["422"])
+    assert "head-moved" in str(doc["paths"]["/change-requests/{ref}/approve"]["post"]["responses"]["409"])

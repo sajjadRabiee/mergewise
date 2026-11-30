@@ -82,6 +82,7 @@ paths:
                     verified: true
                     last_ok_at: "2026-11-30T10:00:02Z"
                     last_error: null
+                    paused_reason: null
                   - id: gh-2
                     host_kind: github
                     base_url: https://github.com
@@ -93,6 +94,7 @@ paths:
                     verified: false
                     last_ok_at: "2026-11-30T10:00:03Z"
                     last_error: null
+                    paused_reason: null
                 queue:
                   - ref: "gl-1:acme/api:12"
                     connection_id: gl-1
@@ -218,6 +220,7 @@ paths:
                   created_at: "2026-11-01T12:00:00Z"
                   last_ok_at: "2026-11-30T10:00:02Z"
                   last_error: null
+                  paused_reason: null
         "401": {$ref: "#/components/responses/Unauthorized"}
     post:
       tags: [connections]
@@ -257,8 +260,17 @@ paths:
                 created_at: "2026-11-30T10:02:00Z"
                 last_ok_at: "2026-11-30T10:02:00Z"
                 last_error: null
+                paused_reason: null
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "422": {$ref: "#/components/responses/Unprocessable"}
+        "422":
+          description: |
+            Refused: the host rejected a token (`token-rejected`), the read token can write (`read-token-can-write`),
+            or there is no usable keyring and no environment fallback (`keyring-unavailable`: the message names the
+            MERGEWISE_TOKEN_<ID>_READ/WRITE variables to set in the service environment; the same add then succeeds).
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example: {error: {code: keyring-unavailable, message: "no usable keyring: set MERGEWISE_TOKEN_GL_1_READ (and MERGEWISE_TOKEN_GL_1_WRITE) in the service environment, then add the connection again with id gl-1"}}
 
   /connections/{id}:
     parameters:
@@ -294,6 +306,7 @@ paths:
                 created_at: "2026-11-01T12:00:00Z"
                 last_ok_at: "2026-11-30T10:00:02Z"
                 last_error: null
+                paused_reason: null
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
         "422": {$ref: "#/components/responses/Unprocessable"}
@@ -448,7 +461,12 @@ paths:
               example: {ok: true}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {$ref: "#/components/responses/Conflict"}
+        "409":
+          description: The latest review is not done, it posted a blocker or major, the head moved since it (`head-moved`), or no write token.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example: {error: {code: head-moved, message: "the head moved since the review (88aa0f31 -> 9f2c1ab0); review it first"}}
         "502": {$ref: "#/components/responses/HostError"}
 
   /reviews:
@@ -866,7 +884,7 @@ components:
     Connection:
       type: object
       required: [id, host_kind, base_url, label, account, scope, repos, has_write_token, read_only, verified, scopes,
-                 created_at, last_ok_at, last_error]
+                 created_at, last_ok_at, last_error, paused_reason]
       additionalProperties: false
       properties:
         id: {$ref: "#/components/schemas/ConnectionIdValue"}
@@ -897,10 +915,16 @@ components:
         last_error:
           type: [string, "null"]
           description: "The last poll error for this connection (`token-expired`, `host-error 502`, ...), cleared by a good poll."
+        paused_reason:
+          type: [string, "null"]
+          description: |
+            Why this connection starts no new reviews (`write-token`, `write-keychain`): posting failed with its write
+            token. Cleared when its write token is updated, or by resume.
 
     ConnectionSummary:
       type: object
-      required: [id, host_kind, base_url, label, account, scope, has_write_token, read_only, verified, last_ok_at, last_error]
+      required: [id, host_kind, base_url, label, account, scope, has_write_token, read_only, verified, last_ok_at, last_error,
+                 paused_reason]
       additionalProperties: false
       properties:
         id: {$ref: "#/components/schemas/ConnectionIdValue"}
@@ -914,12 +938,18 @@ components:
         verified: {type: boolean}
         last_ok_at: {type: [string, "null"], format: date-time}
         last_error: {type: [string, "null"]}
+        paused_reason: {type: [string, "null"]}
 
     ConnectionCreate:
       type: object
       required: [host_kind, base_url, label, read_token]
       additionalProperties: false
       properties:
+        id:
+          $ref: "#/components/schemas/ConnectionIdValue"
+          description: |
+            Optional. Choose the id up front, e.g. to set MERGEWISE_TOKEN_<ID>_READ/WRITE before adding on a machine
+            without a usable keyring. Without it the service assigns the next free id (a failed add never uses one up).
         host_kind: {$ref: "#/components/schemas/HostKind"}
         base_url: {type: string, format: uri}
         label: {type: string, minLength: 1}
