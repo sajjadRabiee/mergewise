@@ -1,0 +1,3 @@
+[
+  {"id": 9003, "iid": 4, "project_id": 103, "title": "My own refactor", "description": "", "state": "opened", "draft": false, "work_in_progress": false, "source_branch": "refactor", "target_branch": "main", "sha": "c3a9f001cc", "author": {"id": 4242, "username": "alice"}, "reviewers": [{"id": 4242, "username": "alice"}], "web_url": "https://gitlab.example.com/acme/backend/sub/lib/-/merge_requests/4", "references": {"short": "!4", "relative": "!4", "full": "acme/backend/sub/lib!4"}}
+]

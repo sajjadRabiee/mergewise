@@ -1,0 +1,4 @@
+[
+  {"id": 101, "path_with_namespace": "acme/api", "web_url": "https://gitlab.example.com/acme/api"},
+  {"id": 102, "path_with_namespace": "acme/web", "web_url": "https://gitlab.example.com/acme/web"}
+]

@@ -1,0 +1,1 @@
+{"id": 77, "name": "mergewise-read", "revoked": false, "active": true, "scopes": ["read_api", "read_repository"], "user_id": 4242, "expires_at": "2027-03-01"}
