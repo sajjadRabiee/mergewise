@@ -89,9 +89,9 @@ mergewise settings set --tick-s 300 --settle-s 600
 
 ## Dashboard, Herdr mod, interactive skill
 
-- **Dashboard**: the `mergewise-dashboard` repository (a web UI over the same API). Point `[ui] dashboard_dir` at its
+- **Dashboard**: the [`mergewise-dashboard`](https://github.com/sajjadRabiee/mergewise-dashboard) repository (a web UI over the same API). Point `[ui] dashboard_dir` at its
   build and the service serves it at `/`, on the API's own origin; or set `[ui] dashboard_url` to where it runs.
-- **Herdr mod**: the `mergewise-herdr` repository (status, queue and actions inside Herdr).
+- **Herdr mod**: the [`mergewise-herdr`](https://github.com/sajjadRabiee/mergewise-herdr) repository (status, queue and actions inside Herdr).
 - **Interactive skill**: `mergewise skill install` adds a Claude Code skill that reviews a change request on request,
   lets you pick the findings, and posts them with `mergewise host post`.
 
