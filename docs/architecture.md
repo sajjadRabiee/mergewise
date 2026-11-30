@@ -143,4 +143,7 @@ token the host reports as able to write is refused.
   own first poll, so adding a token never starts a burst of reviews.
 - The service binds `127.0.0.1` only, checks the `Host` header, and requires the bearer token from
   `<config dir>/api-token` (mode 0600, written on first start) on every request except `GET /health`.
+  Every response carries `Content-Security-Policy: frame-ancestors 'none'`, `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. CORS allows only the service's own origin
+  plus `cors_origins` (empty by default). With `[ui] dashboard_dir`, the dashboard build is served at `/`.
 - `mergewise dev-stub` serves the examples in `api/openapi.yaml`, for building clients without the service.

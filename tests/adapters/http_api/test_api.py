@@ -41,14 +41,30 @@ def test_host_header_checked(api):
     assert data.split(" ")[1] in ("403", "421")
 
 
-def test_cors_allows_dashboard_origin_and_rejects_others(api):
-    ok = api.call("OPTIONS", "/state", token=None, headers={"Origin": "http://localhost:5173",
-                                                            "Access-Control-Request-Method": "GET"}, raw=True)
-    assert ok[0] == 204 and ok[1].get("Access-Control-Allow-Origin") == "http://localhost:5173"
-    bad = api.call("OPTIONS", "/state", token=None, headers={"Origin": "https://evil.example.com"}, raw=True)
-    assert bad[0] == 403 and "Access-Control-Allow-Origin" not in bad[1]
-    _status, hdrs, _ = api.call("GET", "/state", headers={"Origin": "https://evil.example.com"}, raw=True)
+def _preflight(api, origin):
+    return api.call("OPTIONS", "/state", token=None, headers={"Origin": origin,
+                                                              "Access-Control-Request-Method": "GET"}, raw=True)
+
+
+def test_cors_by_default_allows_only_the_services_own_origin(api):
+    own = f"http://127.0.0.1:{api.port}"
+    ok = _preflight(api, own)
+    assert ok[0] == 204 and ok[1].get("Access-Control-Allow-Origin") == own
+    for other in ("http://localhost:5173", "https://evil.example.com"):
+        bad = _preflight(api, other)
+        assert bad[0] == 403 and "Access-Control-Allow-Origin" not in bad[1]
+    _, hdrs, _ = api.call("GET", "/state", headers={"Origin": "https://evil.example.com"}, raw=True)
     assert "Access-Control-Allow-Origin" not in hdrs
+
+
+def test_a_dev_server_origin_must_be_opted_in(tmp_path):
+    (tmp_path / "config.toml").write_text('cors_origins = ["http://localhost:5173"]\n')
+    a = Api(tmp_path)
+    try:
+        ok = _preflight(a, "http://localhost:5173")
+        assert ok[0] == 204 and ok[1].get("Access-Control-Allow-Origin") == "http://localhost:5173"
+    finally:
+        a.close()
 
 
 def test_unknown_route_and_bad_json(api):

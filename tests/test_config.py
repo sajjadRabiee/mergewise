@@ -9,7 +9,7 @@ def test_defaults_under_home(tmp_path):
     assert cfg.home == tmp_path
     assert cfg.config_dir == tmp_path and cfg.data_dir == tmp_path / "data"
     assert (cfg.port, cfg.tick_s, cfg.settle_s, cfg.review_timeout_s) == (8766, 300, 600, 1800)
-    assert cfg.cors_origins == ("http://localhost:5173",)
+    assert cfg.cors_origins == ()  # a dev server must opt in
     assert cfg.dashboard_url is None and cfg.extensions == () and cfg.herdr is False
 
 

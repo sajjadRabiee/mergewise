@@ -89,8 +89,8 @@ mergewise settings set --tick-s 300 --settle-s 600
 
 ## Dashboard, Herdr mod, interactive skill
 
-- **Dashboard**: the `mergewise-dashboard` repository (a web UI over the same API). Set `[ui] dashboard_url` in
-  `config.toml` so clients can link to it.
+- **Dashboard**: the `mergewise-dashboard` repository (a web UI over the same API). Point `[ui] dashboard_dir` at its
+  build and the service serves it at `/`, on the API's own origin; or set `[ui] dashboard_url` to where it runs.
 - **Herdr mod**: the `mergewise-herdr` repository (status, queue and actions inside Herdr).
 - **Interactive skill**: `mergewise skill install` adds a Claude Code skill that reviews a change request on request,
   lets you pick the findings, and posts them with `mergewise host post`.
@@ -103,11 +103,12 @@ tick_s = 300
 settle_s = 600
 review_timeout_s = 1800
 herdr = false               # run reviews in Herdr terminals instead of in the background
-cors_origins = ["http://localhost:5173"]
+cors_origins = []           # browser origins besides the service's own; a dev server must opt in
 ticket_key_regex = "..."    # what links change requests across repos (default: ABC-123 style keys)
 
 [ui]
-dashboard_url = "http://localhost:5173"
+dashboard_dir = "/path/to/mergewise-dashboard/dist"   # served at / on the API's origin
+dashboard_url = "http://127.0.0.1:8766/"                # defaults to that when dashboard_dir is set
 
 [extensions.migrations]     # optional: a prompt fragment plus the Bash tools, read paths and hosts it needs
 prompt_fragment = "Run the migration linter on every changed migration."

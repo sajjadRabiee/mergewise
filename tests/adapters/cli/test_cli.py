@@ -110,6 +110,8 @@ def test_status_against_stub():
 def test_init_writes_config_and_api_token(tmp_path):
     code, _out, _ = run(["init"], env={"MERGEWISE_HOME": str(tmp_path)})
     assert code == 0 and (tmp_path / "config.toml").is_file()
+    text = (tmp_path / "config.toml").read_text()
+    assert '# cors_origins = ["http://localhost:5173"]' in text and "dashboard_dir" in text
     token = tmp_path / "api-token"
     assert stat.S_IMODE(token.stat().st_mode) == 0o600
     first = token.read_text()

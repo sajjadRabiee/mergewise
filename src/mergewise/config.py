@@ -37,7 +37,7 @@ class Config:
     settle_s: int = 600
     review_timeout_s: int = 1800
     ticket_key_regex: str = DEFAULT_TICKET_KEY_REGEX
-    cors_origins: tuple[str, ...] = ("http://localhost:5173",)
+    cors_origins: tuple[str, ...] = ()  # browser origins besides the service's own; a dev server must opt in
     dashboard_url: str | None = None  # [ui] dashboard_url: where "Open dashboard" points
     dashboard_dir: str | None = None  # [ui] dashboard_dir: a dashboard build the service serves at /
     herdr: bool = False  # run reviews in Herdr terminals instead of headless

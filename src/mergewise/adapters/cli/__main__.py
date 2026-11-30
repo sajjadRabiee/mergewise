@@ -149,8 +149,12 @@ def _init(ctx) -> int:
     if not path.exists():
         path.write_text("# mergewise configuration; every key is optional.\n"
                         "# port = 8766\n# tick_s = 300\n# settle_s = 600\n"
+                        "# Browser origins allowed to call the API besides the service's own (none by default),\n"
+                        "# for example a dashboard dev server:\n"
                         "# cors_origins = [\"http://localhost:5173\"]\n"
-                        "\n# [ui]\n# dashboard_url = \"http://localhost:5173\"\n", encoding="utf-8")
+                        "\n# [ui]\n"
+                        "# dashboard_dir = \"/path/to/mergewise-dashboard/dist\"  # served at / by this service\n"
+                        "# dashboard_url = \"http://localhost:5173\"\n", encoding="utf-8")
     config_mod.ensure_api_token(cfg)
     ctx.stdout.write(f"config: {path}\napi token: {config_mod.api_token_path(cfg)}\n"
                      "next: `mergewise serve`, then `mergewise connections add ...`\n")
