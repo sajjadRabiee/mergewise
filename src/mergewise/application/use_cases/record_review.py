@@ -379,6 +379,8 @@ class RecordReview:
     # ------------------------------------------------------------------ approve
     def approve(self, ref: ChangeRef) -> None:
         """Approve on the host, only after a done review of it that posted nothing blocker or major."""
+        if self.s.change_requests.get(ref) is None:
+            raise NotFound(f"no change request {ref.key}")
         latest = next(iter(self.s.reviews.with_ref(ref)), None)
         if latest is None or latest.status != ReviewStatus.DONE:
             raise Conflict("the latest review of this change request is not done")

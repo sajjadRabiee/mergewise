@@ -35,7 +35,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("init", help="write config.toml and the API token")
-    sub.add_parser("serve", help="run the service in the foreground")
+    serve = sub.add_parser("serve", help="run the service in the foreground")
+    serve.add_argument("--port", type=int, help="listen on this port (overrides config.toml for this run)")
     sub.add_parser("status", help="service, connections and queue")
     sub.add_parser("check-now", help="check the code hosts now")
     p = sub.add_parser("review-now", help="review a change request now")
@@ -158,9 +159,12 @@ def main(argv: list[str] | None = None, *, client=None, stdin=None, stdout=None,
         serve_stub(port=args.port)
         return 0
     if args.command == "serve":
-        from mergewise.main import serve
+        import dataclasses
 
-        serve(_config(environ))
+        from mergewise import main as main_mod
+
+        cfg = _config(environ)
+        main_mod.serve(dataclasses.replace(cfg, port=args.port) if args.port else cfg)
         return 0
     if host_factory is None:
         from mergewise.adapters.hosts.registry import build_host

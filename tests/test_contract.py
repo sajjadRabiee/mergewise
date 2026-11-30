@@ -79,6 +79,7 @@ def test_contract(api):
         ("get", "/lessons", "/lessons", None),
         ("post", "/lessons/{id}/undo", "/lessons/1/undo", None),
         ("get", "/reviews/{id}", "/reviews/999", None),
+        ("post", "/change-requests/{ref}/approve", "/change-requests/gl-1%3Aacme%2Fnope%3A1/approve", None),
         ("delete", "/connections/{id}", "/connections/gh-2", None),
         ("delete", "/connections/{id}", "/connections/gh-2", None),
     ]
@@ -87,5 +88,7 @@ def test_contract(api):
         status, parsed = api.call(method.upper(), path, body)
         check(method, template, status, parsed)
         seen.add((method, template))
+    status, parsed = api.call("POST", "/change-requests/gl-1%3Aacme%2Fnope%3A1/approve")
+    assert status == 404  # an unknown ref is not found, not a conflict
     ops = {(m, p) for p, item in DOC["paths"].items() for m in item if m in ("get", "post", "put", "patch", "delete")}
     assert ops - seen == {("get", "/events")}  # SSE has its own test

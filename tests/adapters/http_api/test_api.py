@@ -149,3 +149,9 @@ def test_sse_emits_state_changed_after_check_now(tmp_path):
 def test_events_need_the_bearer_token(api):
     status, body = api.call("GET", "/events", token=None)
     assert status == 401 and body["error"]["code"] == "unauthorized"
+
+
+def test_approve_unknown_ref_is_404(api):
+    api.seed()
+    status, body = api.call("POST", "/change-requests/gl-1%3Aacme%2Fnope%3A1/approve")
+    assert status == 404 and body["error"]["code"] == "not_found"
