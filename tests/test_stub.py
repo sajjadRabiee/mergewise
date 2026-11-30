@@ -104,3 +104,10 @@ def test_stub_cors_allows_local_dashboard_only(stub):
 
     assert preflight("http://localhost:5173") == "http://localhost:5173"
     assert preflight("https://evil.example.com") is None
+
+
+def test_stub_events_every_event_is_terminated(stub):
+    # SSE dispatches an event only at a blank line: an unterminated last event is dropped by spec-following clients
+    _, _, body = _call(stub, "GET", "/api/v1/events")
+    assert body.endswith(b"\n\n")
+    assert body.count(b"event: ") == body.count(b"\n\n") == 4

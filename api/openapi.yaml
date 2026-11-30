@@ -170,7 +170,8 @@ paths:
           content:
             text/event-stream:
               schema: {type: string}
-              example: |
+              # `|+` keeps the final blank line: every event, the last one included, ends with "\n\n".
+              example: |+
                 event: state-changed
                 data: {}
 
