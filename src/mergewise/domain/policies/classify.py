@@ -22,6 +22,10 @@ class Event:
 class FileDiff:
     old_path: str
     diff: str  # unified diff text of one file
+    new_path: str | None = None  # None: same as old_path
+    new_file: bool = False
+    deleted_file: bool = False
+    renamed_file: bool = False
 
 
 def is_bot(username: str | None, extra: Iterable[str] = ()) -> bool:

@@ -70,6 +70,62 @@ def _has_payload(m: MemberResult) -> bool:
     return bool(m.comments) or bool((m.summary or "").strip())
 
 
+# ---------------------------------------------------------------------- posting
+@dataclass
+class PostOutcome:
+    inline: list = field(default_factory=list)  # (comment, PostedNote)
+    fallback_note: object = None
+    fallback_comments: list = field(default_factory=list)
+    summary_note: object = None
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def landed(self) -> int:
+        return len(self.inline) + (self.fallback_note is not None) + (self.summary_note is not None)
+
+
+def post_payload(host: CodeHost, ref: ChangeRef, diff, comments, summary: str) -> PostOutcome:
+    """Post inline comments, one file-level note for those that cannot be pinned, then the summary.
+    A refused inline comment is not an error: it goes into the file-level note, so nothing is lost. A 401 raises."""
+    out = PostOutcome()
+    fallback = []
+    for c in comments:
+        body = (c.body or "").strip()
+        line = c.line if c.line is not None else c.old_line
+        if not body:
+            continue
+        if not c.path or line is None:
+            fallback.append(f"**`{c.path or 'general'}`**: {body}")
+            out.fallback_comments.append(c)
+            continue
+        at = CodePosition(c.path, int(line), "new" if c.line is not None else "old", diff.head_sha, diff.base_sha,
+                          diff.start_sha)
+        try:
+            out.inline.append((c, host.post_inline(ref, at, body)))
+        except TokenExpired:
+            raise
+        except HostError:
+            fallback.append(f"**`{c.path}:{line}`**: {body}")
+            out.fallback_comments.append(c)
+    if fallback:
+        text = FALLBACK_TITLE + "\n\n" + "\n\n".join(f"- {n}" for n in fallback)
+        try:
+            out.fallback_note = host.post_summary(ref, text)
+        except TokenExpired:
+            raise
+        except HostError as e:
+            out.errors.append(f"fallback note on {ref.key}: {e}")
+    summary = (summary or "").strip()
+    if summary:
+        try:
+            out.summary_note = host.post_summary(ref, summary)
+        except TokenExpired:
+            raise
+        except HostError as e:
+            out.errors.append(f"summary on {ref.key}: {e}")
+    return out
+
+
 # ---------------------------------------------------------------------- reports
 @dataclass
 class RecordReport:
@@ -281,55 +337,16 @@ class RecordReview:
             web_url=note.web_url if note else None))
 
     def _post_member(self, host: CodeHost, review: Review, m: MemberResult, diff, log: _PostLog) -> list[str]:
-        """Post one member's inline comments, the fallback note and the summary. Returns the non-inline note ids."""
-        fallback, fallback_comments, note_ids = [], [], []
-        for c in m.comments or []:
-            body = c.body.strip()
-            line = c.line if c.line is not None else c.old_line
-            if not body:
-                continue
-            if not c.path or line is None:
-                fallback.append(f"**`{c.path or 'general'}`**: {body}")
-                fallback_comments.append(c)
-                continue
-            at = CodePosition(c.path, int(line), "new" if c.line is not None else "old", diff.head_sha,
-                              diff.base_sha, diff.start_sha)
-            try:
-                note = host.post_inline(m.ref, at, body)
-            except TokenExpired:
-                raise
-            except HostError:
-                # pinning fails when the line is not in the diff: fall back to a note, so nothing is lost
-                fallback.append(f"**`{c.path}:{line}`**: {body}")
-                fallback_comments.append(c)
-                continue
-            log.ok += 1
+        """Post one member's payload; store every comment that landed. Returns the non-inline note ids."""
+        out = post_payload(host, m.ref, diff, m.comments or [], m.summary)
+        log.ok += out.landed
+        log.errors += out.errors
+        for c, note in out.inline:
             self._store(review, m, c, note, posted=True)
-        if fallback:
-            text = FALLBACK_TITLE + "\n\n" + "\n\n".join(f"- {n}" for n in fallback)
-            try:
-                note = host.post_summary(m.ref, text)
-            except TokenExpired:
-                raise
-            except HostError as e:
-                log.errors.append(f"fallback note on {m.ref.key}: {e}")
-            else:
-                log.ok += 1
-                note_ids.append(note.id)
-                for c in fallback_comments:
-                    self._store(review, m, c, note, posted=True)
-        summary = (m.summary or "").strip()
-        if summary:
-            try:
-                note = host.post_summary(m.ref, summary)
-            except TokenExpired:
-                raise
-            except HostError as e:
-                log.errors.append(f"summary on {m.ref.key}: {e}")
-            else:
-                log.ok += 1
-                note_ids.append(note.id)
-        return note_ids
+        if out.fallback_note is not None:
+            for c in out.fallback_comments:
+                self._store(review, m, c, out.fallback_note, posted=True)
+        return [n.id for n in (out.fallback_note, out.summary_note) if n is not None]
 
     def _record_without_posting(self, review: Review, result: ReviewResult) -> RecordReport:
         """A review-only connection (no write token): keep the findings, post nothing, count the heads reviewed."""

@@ -121,7 +121,8 @@ class GitLabHost:
     def compare(self, repo: str, from_sha: str, to_sha: str) -> list[FileDiff]:
         data = self.http.get(f"/projects/{_enc(repo)}/repository/compare",
                              {"from": from_sha, "to": to_sha, "straight": "true"})
-        return [FileDiff(d.get("old_path") or "", d.get("diff") or "") for d in (data or {}).get("diffs") or []]
+        return [FileDiff(d.get("old_path") or "", d.get("diff") or "", d.get("new_path"), bool(d.get("new_file")),
+                         bool(d.get("deleted_file")), bool(d.get("renamed_file"))) for d in (data or {}).get("diffs") or []]
 
     # -- threads and posting
     def list_threads(self, ref: ChangeRef) -> list[Thread]:
