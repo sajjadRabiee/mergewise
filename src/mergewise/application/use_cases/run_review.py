@@ -24,6 +24,7 @@ from mergewise.domain.review import Review, ReviewStatus
 from .errors import Busy, Invalid
 
 READ_TOKEN_ENV = "MERGEWISE_READ_TOKEN"
+POSTING_GRACE_S = 600  # record crashed after posting started: the review is failed after this, never re-posted
 
 
 @dataclass(frozen=True)
@@ -91,7 +92,12 @@ class RunReview:
     # ------------------------------------------------------------------ watch
     def check(self) -> FinishedReview | None:
         review = self.s.reviews.active()
-        if review is None or review.kind != "auto" or review.posted_at is not None:
+        if review is None or review.kind != "auto":
+            return None
+        if review.posted_at is not None:
+            # record started posting and never finished (a crash): free the service, but never post again
+            if (self.clock.now() - review.posted_at).total_seconds() > POSTING_GRACE_S:
+                self._finish(review, ReviewStatus.FAILED, "post-interrupted: posting started and never finished")
             return None
         handle = self.handle_of(review)
         if self.agent.status(handle) == "running":

@@ -164,3 +164,16 @@ def test_start_passes_since_heads_to_the_job(tmp_path):
     run, _, agent, _ = world(tmp_path)
     run.start([A, B], (A,), T0, since_heads={A: "H0"})
     assert agent.started[0].since_heads == {A: "H0"}
+
+
+def test_a_review_stuck_after_posting_started_is_failed_after_a_grace_period(tmp_path):
+    run, stores, _agent, clock = world(tmp_path)
+    rid = run.start([A], (A,), T0)
+    stores.reviews.update(replace(stores.reviews.get(rid), posted_at=T0))  # record crashed mid-post
+    clock.advance(seconds=599)
+    assert run.check() is None and stores.reviews.active() is not None
+    clock.advance(seconds=2)
+    assert run.check() is None
+    r = stores.reviews.get(rid)
+    assert r.status == ReviewStatus.FAILED and r.error.startswith("post-interrupted") and stores.reviews.active() is None
+    assert not r.nothing_landed  # unknown what landed: never retried automatically
