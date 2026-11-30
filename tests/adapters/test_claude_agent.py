@@ -84,7 +84,7 @@ def test_argv_shape_prompt_first_and_sandboxed(tmp_path):
     assert argv[argv.index("--settings") + 1] == str(j.work_dir / "settings.json")
     i, k = argv.index("--allowedTools"), argv.index("--disallowedTools")
     allowed, denied = argv[i + 1:k], argv[k + 1:]
-    assert "Bash(mergewise host fetch *)" in allowed and "Bash(git *)" in allowed
+    assert "Bash(mergewise host fetch *)" in allowed and "Bash(git -C * show *)" in allowed and "Bash(git *)" not in allowed
     assert not any(x.startswith("mcp__") for x in allowed)  # no MCP unless an extension adds it
     assert "Bash(mergewise host post*)" in denied and "AskUserQuestion" in denied and "Bash(git push*)" in denied
 
@@ -368,3 +368,35 @@ def test_classify_loads_no_user_settings(tmp_path):
     agent(tmp_path, run=run).classify(ReplyContext("c", FindingKind.FINDING, "r", "bob"))
     argv = seen["argv"]
     assert argv[argv.index("--setting-sources") + 1] == "" and "--strict-mcp-config" in argv
+
+
+def _matches(cmd, rules):
+    import fnmatch
+
+    return any(r.startswith("Bash(") and fnmatch.fnmatchcase(cmd, r[5:-1]) for r in rules)
+
+
+def test_git_is_limited_to_read_only_subcommands(tmp_path):
+    a, j = agent(tmp_path), job(tmp_path)
+    argv = a.build_argv(j)
+    allowed = argv[argv.index("--allowedTools") + 1:argv.index("--disallowedTools")]
+    denied = argv[argv.index("--disallowedTools") + 1:]
+    ok = ["git -C /w/r log --oneline B..H", "git -C /w/r show H:src/a.py", "git -C /w/r diff B H -- a.py",
+          "git -C /w/r rev-parse refs/mr/12", "git -C /w/r cat-file -p H", "git -C /w/r ls-tree H src",
+          "git -C /w/r grep -n -e 'retry' H -- src", "git -C /w/r blame H -- a.py", "git -C /w/r merge-base B H"]
+    bad = ["git -C /w/r -c alias.x='!sh -c id' x", "git -c core.pager=sh -C /w/r log", "git -C /w/r config -l",
+           "git config --list", "git -C /w/r --exec-path=/tmp log", "git -C /w/r push origin x",
+           "git -C /w/r fetch --upload-pack=/tmp/x origin", "git -C /w/r send-pack x", "git clone https://x/y",
+           "git -C /w/r log --config-env=a=b", "git -C /w/r checkout H"]
+    for cmd in ok:
+        assert _matches(cmd, allowed) and not _matches(cmd, denied), cmd
+    for cmd in bad:
+        assert _matches(cmd, denied) or not _matches(cmd, allowed), cmd
+
+
+def test_review_log_is_private(tmp_path):
+    import stat as st
+
+    a, j = agent(tmp_path, popen=Popen()), job(tmp_path)
+    a.start(j)
+    assert st.S_IMODE((tmp_path / "logs" / "review-7.jsonl").stat().st_mode) == 0o600

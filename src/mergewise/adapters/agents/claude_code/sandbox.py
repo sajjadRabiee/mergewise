@@ -9,14 +9,19 @@ from pathlib import Path
 
 import mergewise
 
+GIT_READ = ("log", "show", "diff", "rev-parse", "cat-file", "ls-tree", "grep", "blame", "merge-base")
 ALLOWED_COMMANDS = [
     "mergewise host fetch *", "mergewise host threads *", "mergewise host clone *",
-    "git *", "jq *", "sed -n *", "ls *", "grep *", "cat *", "head *", "tail *", "wc *",
+    *(f"git -C * {sub}{rest}" for sub in GIT_READ for rest in (" *", "")),
+    "jq *", "sed -n *", "ls *", "grep *", "cat *", "head *", "tail *", "wc *",
 ]
 READ_TOOLS = ("Read", "Grep", "Glob")
 STATIC_TOOLS = ["TodoWrite"]
 DENIED_COMMANDS = [
     "mergewise host post*", "mergewise *approve*", "mergewise serve*", "mergewise connections*",
+    # git options that run programs, read config or talk to other servers, wherever they appear
+    "git -c*", "git * -c *", "git *--config-env*", "git config*", "git * config *", "git * config",
+    "git *--exec-path*", "git *alias.*", "git *--upload-pack*", "git *--receive-pack*", "git *send-pack*",
     "git push*", "git * push*", "curl *", "wget *",
 ]
 # Unreadable by sandboxed commands and by the Read/Grep/Glob tools.

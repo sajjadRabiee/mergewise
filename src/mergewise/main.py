@@ -167,10 +167,19 @@ class App:
         self.stores.db.close()
 
 
+def _private_dirs(cfg: config_mod.Config) -> None:
+    """The data dir holds clones, logs and the database: readable by this user only."""
+    for d in (Path(cfg.data_dir), Path(cfg.data_dir) / "logs"):
+        d.mkdir(parents=True, exist_ok=True)
+        d.chmod(0o700)
+
+
 def _logging(cfg: config_mod.Config) -> None:
     logs = Path(cfg.data_dir) / "logs"
-    logs.mkdir(parents=True, exist_ok=True)
-    handler = logging.FileHandler(logs / "service.log", encoding="utf-8")
+    log_file = logs / "service.log"
+    log_file.touch(mode=0o600, exist_ok=True)
+    log_file.chmod(0o600)
+    handler = logging.FileHandler(log_file, encoding="utf-8")
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
     root = logging.getLogger("mergewise")
     if not any(getattr(h, "baseFilename", None) == handler.baseFilename for h in root.handlers):
@@ -180,9 +189,11 @@ def _logging(cfg: config_mod.Config) -> None:
 
 def build_app(cfg: config_mod.Config, *, hosts=None, agent=None, secrets=None, clock=None,
               port: int | None = None) -> App:
+    _private_dirs(cfg)
     _logging(cfg)
     data = Path(cfg.data_dir)
     stores = SqliteStores(open_db(data / "mergewise.sqlite"))
+    (data / "mergewise.sqlite").chmod(0o600)
     secrets = secrets or ChainSecretStore([KeyringSecretStore(), EnvSecretStore()])
     clock = clock or SystemClock()
     hosts = hosts or (lambda connection, token: registry.build_host(connection, token))

@@ -111,3 +111,14 @@ def test_chain_raises_when_a_store_failed_and_none_answered():
 
 def test_review_kept_unused():
     assert Review
+
+
+def test_data_dir_db_and_service_log_are_private(app):
+    import stat as st
+
+    a, _, _ = app
+    data = a.config.data_dir
+    assert st.S_IMODE(data.stat().st_mode) == 0o700
+    assert st.S_IMODE((data / "mergewise.sqlite").stat().st_mode) == 0o600
+    assert st.S_IMODE((data / "logs").stat().st_mode) == 0o700
+    assert st.S_IMODE((data / "logs" / "service.log").stat().st_mode) == 0o600

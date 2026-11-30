@@ -171,10 +171,13 @@ class ClaudeCodeAgent:
 
     def start(self, job: ReviewJob) -> AgentHandle:
         self._prepare(job)
-        self.log_dir.mkdir(parents=True, exist_ok=True)
+        self.log_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
         if self.herdr:
             return self._start_herdr(job)
-        with open(self.log_dir / f"review-{job.review_id}.jsonl", "ab") as log:
+        log_path = self.log_dir / f"review-{job.review_id}.jsonl"
+        fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)  # private: it holds diffs
+        os.chmod(log_path, 0o600)
+        with os.fdopen(fd, "ab") as log:
             proc = self.popen(self.build_argv(job), cwd=job.work_dir, env=self.child_env(job), stdout=log,
                               stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
         self._procs[job.review_id] = proc
