@@ -26,8 +26,11 @@ def display(ref):
     return f"{ref.repo}!{ref.number}"
 
 
+ALL = RepoScope("all")
+
+
 class World:
-    def __init__(self, labels=None, scope=RepoScope("all")):
+    def __init__(self, labels=None, scope=ALL):
         self.stores = fakes.InMemoryStores()
         self.secrets = fakes.InMemorySecretStore()
         self.clock = fakes.FixedClock(T0)
