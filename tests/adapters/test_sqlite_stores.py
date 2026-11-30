@@ -176,3 +176,23 @@ def test_store_satisfies_ports(s):
 def test_bad_status_rejected_by_schema(db):
     with pytest.raises(sqlite3.IntegrityError):
         db.execute("INSERT INTO reviews(set_key, kind, status, heads_json) VALUES ('k', 'auto', 'bogus', '{}')")
+
+
+def test_recent_repos_open_or_seen_since(s):
+    s.change_requests.upsert(cr(ChangeRef("gl-1", "acme/old", 1)), T0 - timedelta(days=40))
+    s.change_requests.mark_closed("gl-1", set())
+    s.change_requests.upsert(cr(ChangeRef("gl-1", "acme/recent", 2)), T0 - timedelta(days=3))
+    s.change_requests.mark_closed("gl-1", set())
+    s.change_requests.upsert(cr(ChangeRef("gl-1", "acme/open", 3)), T0 - timedelta(days=90))
+    s.change_requests.upsert(cr(ChangeRef("gh-2", "acme/other", 4)), T0)
+    assert s.change_requests.recent_repos("gl-1", T0 - timedelta(days=30)) == {"acme/recent", "acme/open"}
+
+
+def test_known_note_ids_and_reviews_with_ref(s):
+    rid = s.reviews.add(Review(None, "auto", ReviewStatus.DONE, {GL: "H1"}, T0, summary_note_ids=("s1",)))
+    s.reviews.add(Review(None, "auto", ReviewStatus.DONE, {GH: "H9"}, T0))
+    s.comments.add(StoredComment(None, rid, GL, "d1", "n1", None, None, None, None, "nit", "low", "finding", "b",
+                                 None, T0, "H1"))
+    assert s.comments.note_ids() == {"n1"} and s.reviews.summary_note_ids() == {"s1"}
+    assert [r.id for r in s.reviews.with_ref(GL)] == [rid]
+    assert s.reviews.with_ref(ChangeRef("gl-1", "acme/api", 1)) == []

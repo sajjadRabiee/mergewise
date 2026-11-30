@@ -75,6 +75,7 @@ class FakeCodeHost:
         self.base_url = base_url
         self.posted: list[tuple] = []
         self.calls: list[str] = []
+        self.searched: list[tuple[str, str]] = []
         self._ids = 0
 
     def _check(self, name: str) -> None:
@@ -116,6 +117,7 @@ class FakeCodeHost:
 
     def find_by_branch(self, repo: str, branch: str) -> list[ChangeRequest]:
         self._check("find_by_branch")
+        self.searched.append((repo, branch))
         return list(self.branches.get((repo, branch), []))
 
     def linked_refs(self, cr: ChangeRequest) -> set[ChangeRef]:
@@ -265,6 +267,10 @@ class InMemoryChangeRequests:
     def set_head_seen_at(self, ref: ChangeRef, at: datetime) -> None:
         self._rows[ref] = replace(self._rows[ref], head_seen_at=at)
 
+    def recent_repos(self, connection_id: str, since: datetime) -> set[str]:
+        return {ref.repo for ref, r in self._rows.items() if ref.connection_id == connection_id
+                and (r.cr.state == "opened" or (r.head_seen_at is not None and r.head_seen_at >= since))}
+
 
 class InMemoryReviews:
     def __init__(self):
@@ -302,6 +308,12 @@ class InMemoryReviews:
     def save_set_heads(self, set_key: str, heads: dict[ChangeRef, str]) -> None:
         self._set_heads[set_key] = dict(heads)
 
+    def with_ref(self, ref: ChangeRef) -> list[Review]:
+        return [r for r in self.list(limit=10**9) if ref in r.heads]
+
+    def summary_note_ids(self) -> set[str]:
+        return {i for r in self._rows.values() for i in r.summary_note_ids}
+
 
 class InMemoryComments:
     def __init__(self):
@@ -320,6 +332,9 @@ class InMemoryComments:
 
     def open(self) -> list[StoredComment]:
         return [c for _, c in sorted(self._rows.items()) if c.outcome == Outcome.OPEN]
+
+    def note_ids(self) -> set[str]:
+        return {c.note_id for c in self._rows.values() if c.note_id}
 
     def set_outcome(self, comment_id: int, outcome: Outcome, at: datetime, evidence: str | None) -> None:
         self._rows[comment_id] = replace(self._rows[comment_id], outcome=outcome, outcome_at=at,

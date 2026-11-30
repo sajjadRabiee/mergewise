@@ -104,6 +104,10 @@ class ChangeRequestRepo(Protocol):
 
     def set_head_seen_at(self, ref: ChangeRef, at: datetime) -> None: ...
 
+    def recent_repos(self, connection_id: str, since: datetime) -> set[str]:
+        """Repos of the connection with an open change request or a head first seen at or after `since`."""
+        ...
+
 
 @runtime_checkable
 class ReviewRepo(Protocol):
@@ -129,6 +133,12 @@ class ReviewRepo(Protocol):
 
     def save_set_heads(self, set_key: str, heads: dict[ChangeRef, str]) -> None: ...
 
+    def with_ref(self, ref: ChangeRef) -> list[Review]:
+        """Reviews whose heads include `ref`, newest first."""
+        ...
+
+    def summary_note_ids(self) -> set[str]: ...
+
 
 @runtime_checkable
 class CommentRepo(Protocol):
@@ -139,6 +149,10 @@ class CommentRepo(Protocol):
     def for_review(self, review_id: int) -> list[StoredComment]: ...
 
     def open(self) -> list[StoredComment]: ...
+
+    def note_ids(self) -> set[str]:
+        """Ids of every note the tool posted (so its own notes never count as a hand review)."""
+        ...
 
     def set_outcome(self, comment_id: int, outcome: Outcome, at: datetime, evidence: str | None) -> None: ...
 

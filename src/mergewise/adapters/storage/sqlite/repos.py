@@ -174,6 +174,12 @@ class SqliteChangeRequests(_Base):
         self._run("UPDATE change_requests SET head_seen_at=? WHERE connection_id=? AND repo=? AND number=?",
                   (_ts(at), ref.connection_id, ref.repo, ref.number))
 
+    def recent_repos(self, connection_id: str, since: datetime) -> set[str]:
+        rows = self._all("SELECT DISTINCT repo, state, head_seen_at FROM change_requests WHERE connection_id = ?",
+                         (connection_id,))
+        return {r["repo"] for r in rows
+                if r["state"] == "opened" or (r["head_seen_at"] and _dt(r["head_seen_at"]) >= since)}
+
 
 class SqliteReviews(_Base):
     @staticmethod
@@ -233,6 +239,14 @@ class SqliteReviews(_Base):
             return None
         return {ChangeRef.parse_key(k): v for k, v in json.loads(r[0]).items()}
 
+    def with_ref(self, ref: ChangeRef) -> list[Review]:
+        rows = self._all("SELECT * FROM reviews WHERE instr(heads_json, ?) > 0 ORDER BY id DESC", (json.dumps(ref.key),))
+        return [r for r in (self._row(x) for x in rows) if ref in r.heads]
+
+    def summary_note_ids(self) -> set[str]:
+        return {i for r in self._all("SELECT summary_note_ids_json FROM reviews")
+                for i in json.loads(r[0] or "[]")}
+
     def save_set_heads(self, set_key: str, heads: dict[ChangeRef, str]) -> None:
         self._run("INSERT INTO review_sets(key, last_reviewed_heads_json) VALUES (?, ?) "
                   "ON CONFLICT(key) DO UPDATE SET last_reviewed_heads_json = excluded.last_reviewed_heads_json",
@@ -270,6 +284,9 @@ class SqliteComments(_Base):
 
     def open(self) -> list[StoredComment]:
         return [self._row(r) for r in self._all("SELECT * FROM comments WHERE outcome = 'open' ORDER BY id")]
+
+    def note_ids(self) -> set[str]:
+        return {r[0] for r in self._all("SELECT note_id FROM comments WHERE note_id IS NOT NULL")}
 
     def set_outcome(self, comment_id: int, outcome: Outcome, at: datetime, evidence: str | None) -> None:
         self._run("UPDATE comments SET outcome=?, outcome_at=?, outcome_evidence=? WHERE id=?",

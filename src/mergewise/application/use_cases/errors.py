@@ -29,3 +29,9 @@ class ConnectionRefused(UseCaseError):
 
     def __init__(self, code: str, message: str = ""):
         super().__init__(message or code, code)
+
+
+class Busy(UseCaseError):
+    """A review is already running; only one runs at a time."""
+
+    code = "busy"
