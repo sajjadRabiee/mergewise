@@ -56,7 +56,8 @@ class RunReview:
         self.s.reviews.update(replace(review, status=status, error=error, finished_at=self.clock.now()))
 
     # ------------------------------------------------------------------ start
-    def start(self, refs: list[ChangeRef], mine_refs: tuple[ChangeRef, ...], now: datetime) -> int:
+    def start(self, refs: list[ChangeRef], mine_refs: tuple[ChangeRef, ...], now: datetime,
+              since_heads: dict[ChangeRef, str] | None = None) -> int:
         if self.s.reviews.active() is not None:
             raise Busy("a review is already running")
         connections = {r.connection_id for r in refs}
@@ -77,7 +78,8 @@ class RunReview:
         job = ReviewJob(review_id=review_id, refs=list(refs), host_kind=connection.host_kind,
                         work_dir=self.work_dir(review_id), read_token_env=READ_TOKEN_ENV,
                         extensions=self.extensions, mine_refs=tuple(mine_refs), base_url=connection.base_url,
-                        demoted_rules=demoted, read_token=token)
+                        demoted_rules=demoted, read_token=token,
+                        since_heads={r: h for r, h in (since_heads or {}).items() if r in heads})
         try:
             handle = self.agent.start(job)
         except BaseException as e:

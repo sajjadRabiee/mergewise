@@ -56,9 +56,12 @@ def baseline_key(connection_id: str) -> str:
     return f"baseline_done:{connection_id}"
 
 
-def request_review_now(settings, ref: ChangeRef, head: str | None, now: datetime) -> None:
-    """Record a Review now request for `ref` at the head it was made at."""
-    settings.set(FORCE_PREFIX + ref.key, json.dumps({"at": now.isoformat(), "head": head}))
+def request_review_now(settings, ref: ChangeRef, head: str | None, now: datetime, scope: str = "full",
+                       since: str | None = None) -> None:
+    """Record a Review now request for `ref` at the head it was made at. scope "changes" reviews only what changed
+    since `since` (the last reviewed head); "full" reviews the whole change."""
+    settings.set(FORCE_PREFIX + ref.key, json.dumps({"at": now.isoformat(), "head": head, "scope": scope,
+                                                     "since": since if scope == "changes" else None}))
 
 
 def _error_code(exc: HostError) -> str:
@@ -123,8 +126,13 @@ class PollReviewRequests:
             refs = startable[0]
             hit = forced_all.intersection(refs)
             mine = tuple(r for r in refs if self.s.change_requests.get(r).cr.i_am_reviewer)
+            since = {}
+            for ref in sorted(hit):
+                req = self._force_request(ref) or {}
+                if req.get("scope") == "changes" and req.get("since"):
+                    since[ref] = req["since"]
             try:
-                self.starter(refs, mine, now)
+                self.starter(refs, mine, now, **({"since_heads": since} if since else {}))
             except Busy:
                 return report  # a Review now request stays and starts first on a later tick
             except BaseException:

@@ -39,8 +39,9 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, help="listen on this port (overrides config.toml for this run)")
     sub.add_parser("status", help="service, connections and queue")
     sub.add_parser("check-now", help="check the code hosts now")
-    p = sub.add_parser("review-now", help="review a change request now")
+    p = sub.add_parser("review-now", help="review a change request now (only its new changes, when reviewed before)")
     p.add_argument("ref", help="its key, <connection>:<repo>:<number>")
+    p.add_argument("--full", action="store_true", help="review the whole change, not only what changed")
     stub = sub.add_parser("dev-stub", help="serve the API examples from openapi.yaml, for client development")
     stub.add_argument("--port", type=int, default=8766)
 

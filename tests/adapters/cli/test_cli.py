@@ -247,3 +247,22 @@ def test_serve_port_overrides_config(monkeypatch, tmp_path):
     (tmp_path / "config.toml").write_text("port = 18000\n")
     run(["serve"], env={"MERGEWISE_HOME": str(tmp_path)})
     assert seen["port"] == 18000
+
+
+def test_review_now_scope_flags():
+    rec = Recorder()
+    client = ApiClient("http://x", "t", transport=rec)
+    run(["review-now", "gl-1:acme/api:12"], client=client)
+    run(["review-now", "gl-1:acme/api:12", "--full"], client=client)
+    assert rec.calls[0][2] is None and rec.calls[1][2] == {"scope": "full"}
+
+
+def test_status_marks_new_changes():
+    state = {"service": {"paused": False, "pause_reason": None, "next_tick_at": None, "running_review_id": None},
+             "connections": [], "queue": [
+                 {"display_ref": "acme/api!12", "status": "reviewed", "title": "T", "changed_since_review": True},
+                 {"display_ref": "acme/web!3", "status": "settle", "title": "U", "changed_since_review": False}]}
+    _, out, _ = run(["status"], client=ApiClient("http://x", "t", transport=Recorder({("GET", "/state"): (200, state)})))
+    line_new = next(x for x in out.splitlines() if "acme/api!12" in x)
+    line_old = next(x for x in out.splitlines() if "acme/web!3" in x)
+    assert "new changes" in line_new and "new changes" not in line_old

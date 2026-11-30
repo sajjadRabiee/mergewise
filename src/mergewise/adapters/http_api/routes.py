@@ -10,7 +10,7 @@ from mergewise.application.use_cases.errors import Conflict, Invalid, NotFound
 from mergewise.application.use_cases.poll_review_requests import request_review_now
 from mergewise.domain.change_request import ChangeRef
 
-from .presenters import Presenter, ts
+from .presenters import Presenter, review_progress, ts
 
 
 @dataclass
@@ -201,18 +201,33 @@ class Routes:
 
     def review_now(self, req):
         ref = _ref(req.params["ref"])
+        scope = None
+        if req.body is not None:
+            body = req.json_object()
+            if set(body) - {"scope"} or body.get("scope", "changes") not in ("changes", "full"):
+                raise Invalid("the body is {scope: changes|full}")
+            scope = body.get("scope")
         row = next((r for r in self.app.poll.queue() if r.tracked.cr.ref == ref), None)
         if row is None:
             raise NotFound(f"{ref.key} is not an open change request you review (try check-now)")
         if row.status == "running":
             raise Conflict("a review of this change request is running")
+        last, _ = review_progress(row.tracked)
+        scope = scope or ("changes" if last else "full")
+        if scope == "changes" and last and last == row.tracked.cr.head_sha:
+            raise Conflict(f"nothing changed since the last review at {last[:8]}", "nothing-new")
         if row.status == "reviewed" and not self.app.poll.redo_allowed(row.set_refs):
             raise Conflict("already reviewed at this head")
         if row.status == "failed":
             why = self.app.poll.forced_refusal(row.set_refs)
             if why:
                 raise Conflict(why)
-        request_review_now(self.app.stores.settings, ref, row.tracked.cr.head_sha, self.app.clock.now())
+        if scope == "changes" and last:
+            # a review of the new commits: the head moved since `last`, so the set is not "reviewed" any more
+            request_review_now(self.app.stores.settings, ref, row.tracked.cr.head_sha, self.app.clock.now(),
+                               scope="changes", since=last)
+        else:
+            request_review_now(self.app.stores.settings, ref, row.tracked.cr.head_sha, self.app.clock.now())
         self.app.service.wake()
         return Response(202)
 

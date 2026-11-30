@@ -32,6 +32,7 @@ class ReviewJob:
     base_url: str = ""
     demoted_rules: tuple[str, ...] = ()
     read_token: str = field(default="", repr=False)  # handed to the reviewer only through env[read_token_env]
+    since_heads: dict = field(default_factory=dict)  # Review changes: ref -> the head last reviewed (diff base)
 
 
 @dataclass(frozen=True)

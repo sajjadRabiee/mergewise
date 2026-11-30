@@ -170,3 +170,56 @@ def test_changed_since_review_truth_table(last, head, baseline, expected):
 
     tracked = SimpleNamespace(last_reviewed_head=last, baseline=baseline, cr=SimpleNamespace(head_sha=head))
     assert review_progress(tracked) == expected
+
+
+def _reviewed_before(api, head_now="9f2c1ab0aa", last="88aa0f31aa"):
+    s = api.app.stores
+    s.reviews.update(s.reviews.get(api.running).__class__(**{**s.reviews.get(api.running).__dict__,
+                                                             "status": ReviewStatus.DONE}))
+    s.change_requests.set_last_reviewed_head(api_ref(), last)
+
+
+def api_ref():
+    from apiharness import A
+    return A
+
+
+def _force(api):
+    import json as _json
+    return _json.loads(api.app.stores.settings.get("force:gl-1:acme/api:12"))
+
+
+def test_review_now_defaults_to_changes_after_a_review(api):
+    api.seed()
+    _reviewed_before(api)
+    assert api.call("POST", f"/change-requests/{api.ref_path()}/review-now")[0] == 202
+    assert _force(api)["scope"] == "changes" and _force(api)["since"] == "88aa0f31aa"
+
+
+def test_review_now_defaults_to_full_when_never_reviewed(api):
+    api.seed()
+    s = api.app.stores
+    s.reviews.update(s.reviews.get(api.running).__class__(**{**s.reviews.get(api.running).__dict__,
+                                                             "status": ReviewStatus.FAILED}))
+    assert api.call("POST", f"/change-requests/{api.ref_path()}/review-now")[0] == 202
+    assert _force(api)["scope"] == "full" and _force(api)["since"] is None
+
+
+def test_review_now_full_on_request(api):
+    api.seed()
+    _reviewed_before(api)
+    assert api.call("POST", f"/change-requests/{api.ref_path()}/review-now", {"scope": "full"})[0] == 202
+    assert _force(api)["scope"] == "full" and _force(api)["since"] is None
+
+
+def test_review_now_nothing_new(api):
+    api.seed()
+    _reviewed_before(api, last="9f2c1ab0aa")
+    status, body = api.call("POST", f"/change-requests/{api.ref_path()}/review-now", {"scope": "changes"})
+    assert status == 409 and body["error"]["code"] == "nothing-new"
+
+
+def test_review_now_bad_scope(api):
+    api.seed()
+    status, _body = api.call("POST", f"/change-requests/{api.ref_path()}/review-now", {"scope": "everything"})
+    assert status == 422

@@ -427,7 +427,7 @@ def test_review_now_cleared_when_start_fails():
 def test_request_review_now_stores_head_and_time():
     s = fakes.InMemorySettings()
     request_review_now(s, A, "H1", T0)
-    assert json.loads(s.get(f"force:{A.key}")) == {"at": T0.isoformat(), "head": "H1"}
+    assert json.loads(s.get(f"force:{A.key}")) == {"at": T0.isoformat(), "head": "H1", "scope": "full", "since": None}
 
 
 # ---------- connections fail independently (Review Focus 3) ----------
@@ -461,3 +461,34 @@ def test_review_requests_poll_once_per_connection_not_per_repo():
     w = live(cr(A), cr(B), cr(C))
     w.tick()
     assert w.host.calls.count("list_review_requests") == 2
+
+
+def test_review_now_changes_scope_passes_since_heads_to_the_starter():
+    w = live(cr(A))
+    w.tick()
+    w.stores.change_requests.set_last_reviewed_head(A, "H0")
+    seen = {}
+    original = w.start.__call__
+
+    def start(refs, mine_refs, now, since_heads=None):
+        seen["since"] = since_heads
+        return original(refs, mine_refs, now)
+
+    w.poll.starter = start
+    request_review_now(w.stores.settings, A, "H1", w.clock.now(), scope="changes", since="H0")
+    assert w.tick().started == set_key([A]) and seen["since"] == {A: "H0"}
+
+
+def test_review_now_full_scope_passes_no_since_heads():
+    w = live(cr(A))
+    w.tick()
+    seen = {}
+
+    def start(refs, mine_refs, now, **kw):
+        seen.update(kw)
+        return w.start(refs, mine_refs, now)
+
+    w.poll.starter = start
+    request_review_now(w.stores.settings, A, "H1", w.clock.now(), scope="full")
+    w.tick()
+    assert seen == {}

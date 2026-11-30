@@ -67,6 +67,21 @@ stops "doesn't handle X" findings on things left out on purpose.
 
 Extensions in the prompt add passes; follow their text.
 
+## Re-review
+
+When the prompt names a re-review base for a change request (`<key>` since `<sha>`), you review only what changed
+since the last review:
+
+- The focus is `git -C <R> diff <since> <H>`: candidates come only from lines that diff adds or changes, plus code
+  the new lines break elsewhere. The full diff from the base (`<B>..<H>`) is context, not a source of new findings.
+- Earlier threads (`mergewise host threads <key>`) are context: never repeat an earlier comment, open or resolved.
+  When a new commit fixes an earlier comment, do not comment on it; when it makes an earlier comment wrong, say so in
+  the summary.
+- The summary is the re-review note: `Re-reviewed at <short head>.`, the verdict line, one line per new comment; no
+  new comments → `"comments": []` and `"summary": ""` (nothing is posted).
+- If `<since>` is not in the clone (a force push rewrote history), review the full diff instead and say so in the
+  summary.
+
 ## 3. Gate
 
 Every candidate goes through the six checks in `references/verification.md`. Outcome: a finding, an intent

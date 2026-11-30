@@ -28,7 +28,8 @@ def status(ctx, args) -> int:
             w(f"  {c['id']:8} {c['label']} ({c['host_kind']}, {c['account'] or '?'}) {health}\n")
         w("queue:\n")
         for q in s["queue"]:
-            w(f"  {q['display_ref']:28} {q['status']:9} {q['title']}\n")
+            mark = "  (new changes)" if q.get("changed_since_review") else ""
+            w(f"  {q['display_ref']:28} {q['status']:9} {q['title']}{mark}\n")
     return _out(ctx, state, human)
 
 
@@ -39,7 +40,8 @@ def check_now(ctx, args) -> int:
 
 
 def review_now(ctx, args) -> int:
-    ctx.client.call("POST", f"/change-requests/{quote(args.ref, safe='')}/review-now")
+    body = {"scope": "full"} if getattr(args, "full", False) else None
+    ctx.client.call("POST", f"/change-requests/{quote(args.ref, safe='')}/review-now", body)
     ctx.stdout.write(f"review requested: {args.ref}\n")
     return 0
 

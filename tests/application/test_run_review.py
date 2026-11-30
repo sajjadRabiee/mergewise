@@ -158,3 +158,9 @@ def test_only_one_job_even_when_start_is_called_twice_quickly(tmp_path):
     with pytest.raises(Busy):
         run.start([A], (A,), clock.now() + timedelta(seconds=1))
     assert len(agent.started) == 1
+
+
+def test_start_passes_since_heads_to_the_job(tmp_path):
+    run, _, agent, _ = world(tmp_path)
+    run.start([A, B], (A,), T0, since_heads={A: "H0"})
+    assert agent.started[0].since_heads == {A: "H0"}

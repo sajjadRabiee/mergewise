@@ -85,6 +85,11 @@ class ClaudeCodeAgent:
         mine = [r for r in job.refs if r in job.mine_refs]
         readonly = [r for r in job.refs if r not in job.mine_refs]
         fragments = "".join(f"\nExtension `{e.name}`:\n{e.prompt_fragment}\n" for e in job.extensions)
+        if job.since_heads:
+            bases = ", ".join(f"`{r.key}` since `{h}`" for r, h in sorted(job.since_heads.items()))
+            fragments = (f"\nRe-review (AUTO.md \"Re-review\"): review only what changed: {bases}. The diff from that "
+                         "head to the current head is the focus; earlier threads are context; never repeat an "
+                         "earlier comment.\n" + fragments)
         return (self.pack / "prompt.md").read_text(encoding="utf-8").format(
             review_id=job.review_id, pack=self.pack, members_table=rows,
             mine=", ".join(f"`{r.key}`" for r in mine) or "none",

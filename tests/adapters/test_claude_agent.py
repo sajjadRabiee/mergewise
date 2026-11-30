@@ -307,3 +307,13 @@ def test_pack_files_exist():
         assert (root / name).is_file(), name
     assert "result.json" in (root / "AUTO.md").read_text()
     assert isinstance(Path(root), Path)
+
+
+def test_prompt_names_the_re_review_base(tmp_path):
+    from dataclasses import replace
+
+    a = agent(tmp_path)
+    p = a.build_prompt(replace(job(tmp_path), since_heads={A: "H0abc"}))
+    assert "Re-review" in p and "H0abc" in p and A.key in p
+    assert "Re-review" not in a.build_prompt(job(tmp_path))
+    assert "## Re-review" in (pack_dir() / "AUTO.md").read_text()
