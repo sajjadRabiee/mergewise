@@ -114,6 +114,19 @@ A change request (GitLab merge request or GitHub pull request) is identified by
 
 No token is ever returned by the API, written to a log line or stored in SQLite.
 
+**Is the read token read-only?** A connection is added only after the host confirms both tokens work, and a read
+token the host reports as able to write is refused.
+
+- GitLab personal access tokens report their scopes: read-only means only `read_api`, `read_repository`,
+  `read_user` (verified).
+- GitHub classic tokens report their scopes (`X-OAuth-Scopes`), so they are verified too: read-only unless a scope is
+  `repo`, `public_repo`, or starts with `write:`, `admin:` or `delete`. A writable classic read token is refused
+  with "This classic token can write (scope X). Use a fine-grained token with Contents: read and Pull requests: read
+  as the read token." A classic token is fine as the write token.
+- GitHub fine-grained tokens do not report their permissions: they are accepted as `verified: false` (the dashboard
+  shows "read-only not verified"). Recommended read token: Contents: read and Pull requests: read; write token:
+  Pull requests: write.
+
 ## Runtime
 
 - **Config dir:** `$MERGEWISE_HOME` if set, else `$XDG_CONFIG_HOME/mergewise`, else `~/.config/mergewise`.

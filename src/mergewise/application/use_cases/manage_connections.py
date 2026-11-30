@@ -54,7 +54,7 @@ class ManageConnections:
             raise ConnectionRefused("host-error", f"the host failed: {e.status}") from None
         if info.verified and not info.read_only:
             raise ConnectionRefused("read-token-can-write",
-                                    "the read token can write; give the reviewer a read-only token")
+                                    info.warning or "the read token can write; give the reviewer a read-only token")
         return account.username, info
 
     def _check_write(self, connection: Connection, token: str, account: str | None) -> None:

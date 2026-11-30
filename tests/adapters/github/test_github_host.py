@@ -116,11 +116,18 @@ def test_threads_group_replies_and_ids_route_deletes():
         "/repos/acme/cli/pulls/comments/101", "/repos/acme/cli/issues/comments/201"]
 
 
-def test_classic_token_scopes_warning():
+def test_classic_token_scopes_are_verified():
     h, _ = host({("GET", "/user"): (200, {"x-oauth-scopes": "repo, read:org"}, fixture("user.json"))})
     info = h.token_scopes()
-    assert info.scopes == ("repo", "read:org") and not info.read_only and not info.verified
-    assert info.warning and "classic" in info.warning
+    assert info.scopes == ("repo", "read:org") and info.verified and not info.read_only
+    assert info.warning == ("This classic token can write (scope repo). Use a fine-grained token with Contents: read "
+                            "and Pull requests: read as the read token.")
+    ro, _ = host({("GET", "/user"): (200, {"x-oauth-scopes": "read:org, read:user"}, fixture("user.json"))})
+    r = ro.token_scopes()
+    assert r.verified and r.read_only and r.warning is None
+    for writable in ("public_repo", "write:packages", "admin:org", "delete_repo"):
+        w, _ = host({("GET", "/user"): (200, {"x-oauth-scopes": writable}, fixture("user.json"))})
+        assert not w.token_scopes().read_only, writable
     fine, _ = host({("GET", "/user"): (200, {}, fixture("user.json"))})
     fi = fine.token_scopes()
     assert not fi.verified and fi.scopes == () and fi.warning is None

@@ -25,10 +25,47 @@ def search(call):
     return (200, {}, fixture("search_requested.json") if "review-requested:@me" in q else {"items": []})
 
 
+def scopes_by_token(call):
+    """Classic tokens: the read token only reads (read:org), the write token has repo."""
+    scopes = "repo" if call["headers"]["Authorization"].endswith("write") else "read:org"
+    return (200, {"x-oauth-scopes": scopes}, fixture("user.json"))
+
+
+def manage(stores, secrets, clock, routes):
+    t = FakeTransport(routes)
+    return ManageConnections(stores.connections, secrets, lambda c, tok: GitHubHost(c, tok, transport=t), clock)
+
+
+def test_classic_repo_scope_read_token_refused_with_the_fix_in_the_message():
+    from mergewise.application.use_cases.errors import ConnectionRefused
+
+    stores, secrets = fakes.InMemoryStores(), fakes.InMemorySecretStore()
+    m = manage(stores, secrets, fakes.FixedClock(T0),
+               {("GET", "/user"): (200, {"x-oauth-scopes": "repo"}, fixture("user.json"))})
+    try:
+        m.add_connection(AddConnection("github", "https://github.com", "GH", "ghp_SECRET_classic"))
+    except ConnectionRefused as e:
+        assert e.code == "read-token-can-write"
+        assert str(e) == ("This classic token can write (scope repo). Use a fine-grained token with Contents: read "
+                          "and Pull requests: read as the read token.")
+        assert "ghp_SECRET" not in str(e)
+    else:
+        raise AssertionError("a writable classic read token was accepted")
+    assert stores.connections.list() == []
+
+
+def test_classic_read_org_only_token_is_accepted_verified_read_only():
+    stores, secrets = fakes.InMemoryStores(), fakes.InMemorySecretStore()
+    m = manage(stores, secrets, fakes.FixedClock(T0),
+               {("GET", "/user"): (200, {"x-oauth-scopes": "read:org"}, fixture("user.json"))})
+    view = m.add_connection(AddConnection("github", "https://github.com", "GH", "ghp_SECRET_classic"))
+    assert view.verified and view.read_only is True and view.scopes == ("read:org",)
+
+
 def test_github_end_to_end(tmp_path):
     pull7 = fixture("pull_7.json")
     routes = {
-        ("GET", "/user"): (200, {"x-oauth-scopes": "repo"}, fixture("user.json")),
+        ("GET", "/user"): scopes_by_token,
         ("GET", "/search/issues"): search,
         ("GET", "/repos/acme/cli/pulls/7"): lambda call: (200, {}, pull7),
         ("GET", "/repos/acme/cli/pulls/7/comments"): (200, {}, []),
@@ -44,8 +81,9 @@ def test_github_end_to_end(tmp_path):
         return GitHubHost(connection, token, transport=t)
 
     view = ManageConnections(stores.connections, secrets, hosts, clock).add_connection(
-        AddConnection("github", "https://github.com", "GH", "ghp_SECRET_classic", "ghp_SECRET_write", "all"))
-    assert view.id == "gh-1" and not view.verified and view.scopes == ("repo",)  # classic: accepted, not verified
+        AddConnection("github", "https://github.com", "GH", "ghp_SECRET_read", "ghp_SECRET_write", "all"))
+    # a classic read:org read token is verified read-only; a classic repo token is fine as the write token
+    assert view.id == "gh-1" and view.verified and view.read_only is True and view.has_write_token
 
     run = RunReview(stores, secrets, agent, clock, tmp_path / "work", [], review_timeout_s=lambda: 1800)
     poll = PollReviewRequests(stores, secrets, hosts, clock, settle_s=lambda: 0,

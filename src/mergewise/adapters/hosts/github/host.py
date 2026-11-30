@@ -21,7 +21,16 @@ from . import mapping
 from .mapping import format_ref, parse_web_ref  # noqa: F401 - the GitHub ref formats live here
 
 PER_PAGE = 100
-CLASSIC_WARNING = "classic token: GitHub cannot limit it to read-only; prefer a fine-grained read token"
+CLASSIC_CAN_WRITE = ("This classic token can write (scope {scope}). Use a fine-grained token with Contents: read and "
+                     "Pull requests: read as the read token.")
+
+
+def writable_scope(scopes) -> str | None:
+    """The first classic-token scope that can write, or None when every scope only reads."""
+    for s in scopes:
+        if s in ("repo", "public_repo") or s.startswith(("write:", "admin:", "delete")):
+            return s
+    return None
 
 
 class GitHubHost:
@@ -66,7 +75,9 @@ class GitHubHost:
         if raw is None:  # fine-grained token: GitHub does not report its permissions
             return TokenInfo(read_only=False, verified=False)
         scopes = tuple(s.strip() for s in raw.split(",") if s.strip())
-        return TokenInfo(read_only=False, verified=False, scopes=scopes, warning=CLASSIC_WARNING)
+        writes = writable_scope(scopes)
+        return TokenInfo(read_only=writes is None, verified=True, scopes=scopes,
+                         warning=CLASSIC_CAN_WRITE.format(scope=writes) if writes else None)
 
     # -- repos and pull requests
     def list_accessible_repos(self, query: str = "", page: str | None = None) -> RepoPage:
