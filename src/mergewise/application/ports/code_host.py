@@ -36,6 +36,7 @@ class TokenInfo:
     verified: bool  # False when the host cannot report the token's permissions (GitHub fine-grained tokens)
     scopes: tuple[str, ...] = ()
     expires_at: datetime | None = None
+    warning: str | None = None  # e.g. a classic GitHub token that cannot be limited to read-only
 
 
 @dataclass(frozen=True)

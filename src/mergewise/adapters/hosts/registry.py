@@ -6,6 +6,8 @@ from mergewise.application.ports.code_host import CodeHost
 from mergewise.domain.change_request import ChangeRef
 from mergewise.domain.connection import Connection
 
+from .github import host as github_host
+from .github import mapping as github_mapping
 from .gitlab import host as gitlab_host
 from .gitlab import mapping as gitlab_mapping
 
@@ -19,6 +21,7 @@ class HostKindAdapter:
 
 ADAPTERS: dict[str, HostKindAdapter] = {
     "gitlab": HostKindAdapter(gitlab_host.GitLabHost, gitlab_mapping.format_ref, gitlab_mapping.network_hosts),
+    "github": HostKindAdapter(github_host.GitHubHost, github_mapping.format_ref, github_mapping.network_hosts),
 }
 
 

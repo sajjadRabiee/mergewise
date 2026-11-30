@@ -1,0 +1,15 @@
+{
+ "files": [
+  {
+   "filename": "src/a.py",
+   "status": "modified",
+   "patch": "@@ -28,3 +28,3 @@\n ctx\n-old\n+new\n ctx"
+  },
+  {
+   "filename": "src/new.py",
+   "previous_filename": "src/old.py",
+   "status": "renamed",
+   "patch": "@@ -1 +1 @@\n-a\n+b"
+  }
+ ]
+}

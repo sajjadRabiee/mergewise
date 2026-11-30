@@ -1,0 +1,33 @@
+{
+ "number": 7,
+ "title": "Fix the config loader",
+ "body": "Pairs with acme/docs#3 and https://github.com/acme/web/pull/9",
+ "state": "open",
+ "draft": false,
+ "merged_at": null,
+ "html_url": "https://github.com/acme/cli/pull/7",
+ "user": {
+  "login": "bob",
+  "id": 7
+ },
+ "head": {
+  "ref": "ABC-7-windows",
+  "sha": "41d07e9c",
+  "repo": {
+   "full_name": "acme/cli"
+  }
+ },
+ "base": {
+  "ref": "main",
+  "sha": "base0",
+  "repo": {
+   "full_name": "acme/cli"
+  }
+ },
+ "requested_reviewers": [
+  {
+   "login": "alice",
+   "id": 4242
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "total_count": 2,
+ "items": [
+  {
+   "number": 5,
+   "title": "Retry failed uploads",
+   "repository_url": "https://api.github.com/repos/acme/cli",
+   "pull_request": {
+    "url": "https://api.github.com/repos/acme/cli/pulls/5"
+   },
+   "draft": false,
+   "state": "open",
+   "user": {
+    "login": "bob"
+   }
+  },
+  {
+   "number": 7,
+   "title": "Fix the config loader",
+   "repository_url": "https://api.github.com/repos/acme/cli",
+   "pull_request": {
+    "url": "https://api.github.com/repos/acme/cli/pulls/7"
+   },
+   "draft": false,
+   "state": "open",
+   "user": {
+    "login": "bob"
+   }
+  }
+ ]
+}

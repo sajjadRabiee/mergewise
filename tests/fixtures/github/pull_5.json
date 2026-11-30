@@ -1,0 +1,28 @@
+{
+ "number": 5,
+ "title": "Retry failed uploads",
+ "body": "",
+ "state": "open",
+ "draft": false,
+ "merged_at": null,
+ "html_url": "https://github.com/acme/cli/pull/5",
+ "user": {
+  "login": "bob",
+  "id": 7
+ },
+ "head": {
+  "ref": "retry",
+  "sha": "c3a9f001",
+  "repo": {
+   "full_name": "acme/cli"
+  }
+ },
+ "base": {
+  "ref": "main",
+  "sha": "base0",
+  "repo": {
+   "full_name": "acme/cli"
+  }
+ },
+ "requested_reviewers": []
+}
