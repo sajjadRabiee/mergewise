@@ -107,12 +107,19 @@ def make_server(app, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
                 self.wfile.write(data)
 
         def _static(self, method: str, path: str) -> None:
-            """The dashboard build at /: a file when it exists inside the build, else index.html (client routes)."""
+            """The dashboard build at /: a file when it exists inside the build; index.html for extension-less
+            client-side routes; 404 for any other missing path."""
             root = Path(app.config.dashboard_dir).resolve() if app.config.dashboard_dir else None
             if root is None or method != "GET":
                 return self._send(_error(404, "not_found", "no such route"))
-            target = (root / unquote(path).lstrip("/")).resolve()
+            rel = unquote(path).lstrip("/")
+            target = (root / rel).resolve()
             if not target.is_relative_to(root) or not target.is_file():
+                # a missing file (an extension, or anything under assets/) is a broken build: fail visibly;
+                # only extension-less paths are client-side routes that get index.html
+                last = rel.rsplit("/", 1)[-1]
+                if "." in last or rel == "assets" or rel.startswith("assets/"):
+                    return self._send(_error(404, "not_found", "no such file in the dashboard build"))
                 target = root / "index.html"
             if not target.is_file():
                 return self._send(_error(404, "not_found", "no dashboard build"))

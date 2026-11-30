@@ -79,3 +79,16 @@ def test_security_headers_on_every_response(dash):
         h = _headers(dash, path, method, token)
         for k, v in SECURITY.items():
             assert v in (h.get(k) or ""), (path, method, k)
+
+
+@pytest.mark.parametrize("path", ["/assets/missing.js", "/assets/chunk", "/missing.css", "/favicon.ico",
+                                  "/reviews/41.json"])
+def test_a_missing_file_is_404_not_the_index(dash, path):
+    status, _, body = get(dash, path)
+    assert status == 404 and not body.startswith(b"<!doctype html>")
+
+
+def test_extension_less_routes_still_get_the_index(dash):
+    for path in ("/queue", "/reviews/41", "/connections/gl-1"):
+        status, _, body = get(dash, path)
+        assert status == 200 and body.startswith(b"<!doctype html>"), path
