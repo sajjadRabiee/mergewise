@@ -1,0 +1,54 @@
+[project]
+name = "mergewise"
+version = "0.1.0.dev0"
+description = "Automatic, learning code review for GitHub pull requests and GitLab merge requests, driven by Claude Code."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "mergewise contributors" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+]
+dependencies = [
+    "keyring>=25",
+    "platformdirs>=4",
+    "tomli-w>=1.0",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+mergewise = "mergewise.adapters.cli.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "openapi-spec-validator>=0.7",
+    "jsonschema>=4.23",
+]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mergewise"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"api/openapi.yaml" = "mergewise/api/openapi.yaml"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["claude: runs the real claude binary (opt-in: -m claude)"]
+addopts = "-m 'not claude'"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]

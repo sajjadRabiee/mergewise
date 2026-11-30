@@ -1,0 +1,1136 @@
+openapi: 3.1.0
+info:
+  title: mergewise API
+  version: 1.0.0
+  summary: The local mergewise service, for the CLI, the dashboard and the Herdr mod.
+  description: |
+    One local service per user owns the database and the secrets. Every client talks to it only through this API.
+
+    **Auth.** On first start the service writes a random bearer token to `<config dir>/api-token` (mode 0600).
+    Every request except `GET /health` needs `Authorization: Bearer <token>`.
+
+    **Secrets.** No endpoint ever returns a token. Token fields exist only in request bodies (`ConnectionCreate`,
+    `ConnectionUpdate`). Responses report `has_write_token`, `scopes`, `read_only` and `verified` instead.
+
+    **Refs.** `{ref}` is the opaque change-request key `<connection_id>:<repo>:<number>`, URL-encoded as one path
+    segment (`/` → `%2F`, `:` → `%3A`). Clients never build or parse it; they copy `ref` from a response. Use
+    `display_ref` (`acme/api!12` on GitLab, `acme/api#12` on GitHub) for showing it to people.
+
+    **Errors.** Every error body is `{"error": {"code", "message"}}`.
+
+    **Times.** RFC 3339 date-times in UTC.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://127.0.0.1:8766/api/v1
+    description: The local service (default port 8766; `mergewise dev-stub` serves the examples below)
+security:
+  - bearer: []
+tags:
+  - name: service
+  - name: connections
+  - name: change-requests
+  - name: reviews
+  - name: settings
+  - name: lessons
+
+paths:
+  /health:
+    get:
+      tags: [service]
+      operationId: getHealth
+      summary: Liveness and version. No auth.
+      security: []
+      responses:
+        "200":
+          description: The service is up.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Health"}
+              example: {version: 0.1.0, api: v1, uptime_s: 5123}
+
+  /state:
+    get:
+      tags: [service]
+      operationId: getState
+      summary: Everything the overview needs in one call.
+      responses:
+        "200":
+          description: The current state.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/State"}
+              example:
+                service:
+                  paused: false
+                  pause_reason: null
+                  next_tick_at: "2026-11-30T10:05:00Z"
+                  running_review_id: 42
+                  settings: {tick_s: 300, settle_s: 600, review_timeout_s: 1800}
+                connections:
+                  - id: gl-1
+                    host_kind: gitlab
+                    base_url: https://gitlab.example.com
+                    label: Work GitLab
+                    account: alice
+                    scope: selected
+                    has_write_token: true
+                    read_only: true
+                    verified: true
+                    last_ok_at: "2026-11-30T10:00:02Z"
+                    last_error: null
+                  - id: gh-2
+                    host_kind: github
+                    base_url: https://github.com
+                    label: GitHub
+                    account: alice
+                    scope: all
+                    has_write_token: false
+                    read_only: null
+                    verified: false
+                    last_ok_at: "2026-11-30T10:00:03Z"
+                    last_error: null
+                queue:
+                  - ref: "gl-1:acme/api:12"
+                    connection_id: gl-1
+                    host_kind: gitlab
+                    repo: acme/api
+                    number: 12
+                    display_ref: "acme/api!12"
+                    title: Add rate limits to the export endpoint
+                    author: bob
+                    web_url: https://gitlab.example.com/acme/api/-/merge_requests/12
+                    draft: false
+                    head: 9f2c1ab0
+                    status: running
+                    requested: false
+                    head_seen_at: "2026-11-30T09:41:10Z"
+                    settle_s: 600
+                    set_refs: ["gl-1:acme/api:12", "gl-1:acme/web:31"]
+                  - ref: "gh-2:acme/cli:7"
+                    connection_id: gh-2
+                    host_kind: github
+                    repo: acme/cli
+                    number: 7
+                    display_ref: "acme/cli#7"
+                    title: Fix the config loader on Windows
+                    author: bob
+                    web_url: https://github.com/acme/cli/pull/7
+                    draft: false
+                    head: 41d07e9c
+                    status: settle
+                    requested: false
+                    head_seen_at: "2026-11-30T09:58:30Z"
+                    settle_s: 600
+                    set_refs: ["gh-2:acme/cli:7"]
+                reviews:
+                  - id: 42
+                    kind: auto
+                    status: running
+                    verdict: null
+                    started_at: "2026-11-30T09:52:00Z"
+                    finished_at: null
+                    members:
+                      - {ref: "gl-1:acme/api:12", display_ref: "acme/api!12", title: Add rate limits to the export endpoint, head: 9f2c1ab0}
+                      - {ref: "gl-1:acme/web:31", display_ref: "acme/web!31", title: Show the export limit, head: 0b77e5d1}
+                    comment_count: 0
+                    nothing_landed: false
+                    error: null
+                  - id: 41
+                    kind: auto
+                    status: done
+                    verdict: needs_changes
+                    started_at: "2026-11-30T08:10:00Z"
+                    finished_at: "2026-11-30T08:21:40Z"
+                    members:
+                      - {ref: "gh-2:acme/cli:5", display_ref: "acme/cli#5", title: Retry failed uploads, head: c3a9f001}
+                    comment_count: 2
+                    nothing_landed: false
+                    error: null
+                runs:
+                  - {id: 310, job: review, started_at: "2026-11-30T10:00:00Z", finished_at: "2026-11-30T10:00:04Z", result: "seen=4 due=0", error: null}
+                  - {id: 309, job: learn, started_at: "2026-11-30T09:30:00Z", finished_at: "2026-11-30T09:30:09Z", result: "checked=12 replies=1 lessons=0", error: null}
+
+  /events:
+    get:
+      tags: [service]
+      operationId: getEvents
+      summary: Server-Sent Events, so clients do not need to poll.
+      responses:
+        "200":
+          description: |
+            A `text/event-stream`. Event names: `state-changed` (re-fetch `/state`), `review-started`
+            (`{review_id, refs}`), `review-finished` (`{review_id, status, verdict}`) and `tick` (`{at, seen, due}`).
+            Each event's `data` is one JSON object. A comment line (`: ping`) is sent every 15 s as a heartbeat.
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: |
+                event: state-changed
+                data: {}
+
+                event: review-started
+                data: {"review_id": 42, "refs": ["gl-1:acme/api:12", "gl-1:acme/web:31"]}
+
+                event: tick
+                data: {"at": "2026-11-30T10:00:04Z", "seen": 4, "due": 0}
+
+                event: review-finished
+                data: {"review_id": 42, "status": "done", "verdict": "none"}
+
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /connections:
+    get:
+      tags: [connections]
+      operationId: listConnections
+      summary: All connections (no secrets).
+      responses:
+        "200":
+          description: The connections.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Connection"}
+              example:
+                - id: gl-1
+                  host_kind: gitlab
+                  base_url: https://gitlab.example.com
+                  label: Work GitLab
+                  account: alice
+                  scope: selected
+                  repos: [acme/api, acme/web]
+                  has_write_token: true
+                  read_only: true
+                  verified: true
+                  scopes: [read_api, read_repository]
+                  created_at: "2026-11-01T12:00:00Z"
+                  last_ok_at: "2026-11-30T10:00:02Z"
+                  last_error: null
+        "401": {$ref: "#/components/responses/Unauthorized"}
+    post:
+      tags: [connections]
+      operationId: createConnection
+      summary: Add a connection. The token is validated before anything is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ConnectionCreate"}
+            example:
+              host_kind: github
+              base_url: https://github.com
+              label: GitHub
+              read_token: github_pat_example_read
+              write_token: github_pat_example_write
+              scope: selected
+              repos: [acme/cli]
+      responses:
+        "201":
+          description: The new connection.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Connection"}
+              example:
+                id: gh-2
+                host_kind: github
+                base_url: https://github.com
+                label: GitHub
+                account: alice
+                scope: selected
+                repos: [acme/cli]
+                has_write_token: true
+                read_only: null
+                verified: false
+                scopes: []
+                created_at: "2026-11-30T10:02:00Z"
+                last_ok_at: "2026-11-30T10:02:00Z"
+                last_error: null
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+
+  /connections/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ConnectionId"
+    patch:
+      tags: [connections]
+      operationId: updateConnection
+      summary: Change the label, the watched repos or a token. Absent fields are left as they are.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ConnectionUpdate"}
+            example: {scope: selected, repos: [acme/api, acme/web, acme/docs]}
+      responses:
+        "200":
+          description: The updated connection.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Connection"}
+              example:
+                id: gl-1
+                host_kind: gitlab
+                base_url: https://gitlab.example.com
+                label: Work GitLab
+                account: alice
+                scope: selected
+                repos: [acme/api, acme/web, acme/docs]
+                has_write_token: true
+                read_only: true
+                verified: true
+                scopes: [read_api, read_repository]
+                created_at: "2026-11-01T12:00:00Z"
+                last_ok_at: "2026-11-30T10:00:02Z"
+                last_error: null
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+    delete:
+      tags: [connections]
+      operationId: deleteConnection
+      summary: Remove a connection and its stored secrets.
+      responses:
+        "204":
+          description: Removed.
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /connections/{id}/test:
+    parameters:
+      - $ref: "#/components/parameters/ConnectionId"
+    post:
+      tags: [connections]
+      operationId: testConnection
+      summary: Check the stored tokens against the host now.
+      responses:
+        "200":
+          description: The result. A failed check is still a 200 with `ok=false`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestResult"}
+              example:
+                ok: true
+                account: alice
+                scopes: [read_api, read_repository]
+                read_only: true
+                verified: true
+                error: null
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /connections/{id}/repos:
+    parameters:
+      - $ref: "#/components/parameters/ConnectionId"
+      - name: query
+        in: query
+        required: false
+        description: Filter by name (passed to the host's search).
+        schema: {type: string, default: ""}
+      - name: page
+        in: query
+        required: false
+        description: The `next_page` of the previous response; absent for the first page.
+        schema: {type: string}
+    get:
+      tags: [connections]
+      operationId: listConnectionRepos
+      summary: The repos the read token can see, one page at a time, for the repo picker.
+      responses:
+        "200":
+          description: One page of repos.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RepoPage"}
+              example:
+                repos:
+                  - {id: "101", full_name: acme/api, web_url: https://gitlab.example.com/acme/api, watched: true}
+                  - {id: "102", full_name: acme/docs, web_url: https://gitlab.example.com/acme/docs, watched: false}
+                next_page: "2"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "502": {$ref: "#/components/responses/HostError"}
+
+  /change-requests:
+    get:
+      tags: [change-requests]
+      operationId: listChangeRequests
+      summary: Open MRs/PRs you are asked to review, with their review status.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: {$ref: "#/components/schemas/ChangeRequestStatus"}
+      responses:
+        "200":
+          description: The change requests.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ChangeRequestRow"}
+              example:
+                - ref: "gh-2:acme/cli:7"
+                  connection_id: gh-2
+                  host_kind: github
+                  repo: acme/cli
+                  number: 7
+                  display_ref: "acme/cli#7"
+                  title: Fix the config loader on Windows
+                  author: bob
+                  web_url: https://github.com/acme/cli/pull/7
+                  draft: false
+                  head: 41d07e9c
+                  status: settle
+                  requested: false
+                  head_seen_at: "2026-11-30T09:58:30Z"
+                  settle_s: 600
+                  set_refs: ["gh-2:acme/cli:7"]
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /change-requests/{ref}/review-now:
+    parameters:
+      - $ref: "#/components/parameters/Ref"
+    post:
+      tags: [change-requests]
+      operationId: reviewNow
+      summary: Review this change request (and its set) at the next tick, skipping the settle window.
+      responses:
+        "202":
+          description: Requested.
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+
+  /change-requests/{ref}/approve:
+    parameters:
+      - $ref: "#/components/parameters/Ref"
+    post:
+      tags: [change-requests]
+      operationId: approveChangeRequest
+      summary: Approve on the host with the write token (manual only; the reviewer never approves).
+      responses:
+        "200":
+          description: Approved.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Ok"}
+              example: {ok: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "502": {$ref: "#/components/responses/HostError"}
+
+  /reviews:
+    get:
+      tags: [reviews]
+      operationId: listReviews
+      summary: Review history, newest first.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 500, default: 50}
+        - name: before
+          in: query
+          required: false
+          description: Only reviews with an id lower than this (the last id of the previous page).
+          schema: {type: integer}
+      responses:
+        "200":
+          description: The reviews.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ReviewRow"}
+              example:
+                - id: 41
+                  kind: auto
+                  status: done
+                  verdict: needs_changes
+                  started_at: "2026-11-30T08:10:00Z"
+                  finished_at: "2026-11-30T08:21:40Z"
+                  members:
+                    - {ref: "gh-2:acme/cli:5", display_ref: "acme/cli#5", title: Retry failed uploads, head: c3a9f001}
+                  comment_count: 2
+                  nothing_landed: false
+                  error: null
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /reviews/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ReviewId"
+    get:
+      tags: [reviews]
+      operationId: getReview
+      summary: One review with its comments and the tail of its log.
+      responses:
+        "200":
+          description: The review.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ReviewDetail"}
+              example:
+                id: 41
+                kind: auto
+                status: done
+                verdict: needs_changes
+                started_at: "2026-11-30T08:10:00Z"
+                finished_at: "2026-11-30T08:21:40Z"
+                members:
+                  - {ref: "gh-2:acme/cli:5", display_ref: "acme/cli#5", title: Retry failed uploads, head: c3a9f001}
+                comment_count: 2
+                nothing_landed: false
+                error: null
+                comments:
+                  - id: 901
+                    review_id: 41
+                    ref: "gh-2:acme/cli:5"
+                    display_ref: "acme/cli#5"
+                    path: src/upload.py
+                    line: 88
+                    rule: retry-without-backoff
+                    pass: correctness
+                    severity: major
+                    confidence: high
+                    kind: finding
+                    body: "The retry loop has no backoff, so a 429 is retried at once five times."
+                    web_url: https://github.com/acme/cli/pull/5#discussion_r1
+                    posted_at: "2026-11-30T08:21:30Z"
+                    outcome: accepted
+                    outcome_at: "2026-11-30T09:02:00Z"
+                  - id: 902
+                    review_id: 41
+                    ref: "gh-2:acme/cli:5"
+                    display_ref: "acme/cli#5"
+                    path: src/upload.py
+                    line: 120
+                    rule: null
+                    pass: legibility
+                    severity: nit
+                    confidence: medium
+                    kind: question
+                    body: "Is the 30 s timeout here intended to differ from the 10 s one above?"
+                    web_url: https://github.com/acme/cli/pull/5#discussion_r2
+                    posted_at: "2026-11-30T08:21:31Z"
+                    outcome: open
+                    outcome_at: null
+                log_tail: |
+                  08:10:00 review 41 started for acme/cli#5
+                  08:21:30 posted 2 comments, verdict needs_changes
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /reviews/{id}/log:
+    parameters:
+      - $ref: "#/components/parameters/ReviewId"
+    get:
+      tags: [reviews]
+      operationId: getReviewLog
+      summary: The review's readable log.
+      responses:
+        "200":
+          description: The log as plain text.
+          content:
+            text/plain:
+              schema: {type: string}
+              example: |
+                08:10:00 review 41 started for acme/cli#5
+                08:10:04 fetched acme/cli#5 at c3a9f001
+                08:21:30 posted 2 comments, verdict needs_changes
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+
+  /reviews/{id}/retry:
+    parameters:
+      - $ref: "#/components/parameters/ReviewId"
+    post:
+      tags: [reviews]
+      operationId: retryReview
+      summary: Make a failed or stalled review's set due again at the same heads.
+      responses:
+        "202":
+          description: Queued for the next tick.
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+
+  /reviews/{id}/undo:
+    parameters:
+      - $ref: "#/components/parameters/ReviewId"
+    post:
+      tags: [reviews]
+      operationId: undoReview
+      summary: Delete the notes this review posted and forget it, so its set can be reviewed again.
+      responses:
+        "200":
+          description: Undone.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Ok"}
+              example: {ok: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "502": {$ref: "#/components/responses/HostError"}
+
+  /check-now:
+    post:
+      tags: [service]
+      operationId: checkNow
+      summary: Run a review tick now instead of waiting for the next one.
+      responses:
+        "202":
+          description: Started.
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /service/pause:
+    post:
+      tags: [service]
+      operationId: pauseService
+      summary: Stop new ticks. A running review finishes.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: {type: string}
+            example: {reason: on holiday}
+      responses:
+        "200":
+          description: Paused.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PauseState"}
+              example: {paused: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /service/resume:
+    post:
+      tags: [service]
+      operationId: resumeService
+      summary: Start ticking again.
+      responses:
+        "200":
+          description: Running.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PauseState"}
+              example: {paused: false}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /settings:
+    get:
+      tags: [settings]
+      operationId: getSettings
+      summary: Review timing.
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Settings"}
+              example: {tick_s: 300, settle_s: 600, review_timeout_s: 1800}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+    put:
+      tags: [settings]
+      operationId: putSettings
+      summary: Save review timing. Both values are saved together or neither is.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SettingsUpdate"}
+            example: {tick_s: 120, settle_s: 300}
+      responses:
+        "200":
+          description: The saved settings.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Settings"}
+              example: {tick_s: 120, settle_s: 300, review_timeout_s: 1800}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "422": {$ref: "#/components/responses/Unprocessable"}
+
+  /lessons:
+    get:
+      tags: [lessons]
+      operationId: listLessons
+      summary: Rules learned from replies, newest first.
+      responses:
+        "200":
+          description: The lessons.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Lesson"}
+              example:
+                - id: 17
+                  connection_id: gh-2
+                  repo: acme/cli
+                  heading: Retries
+                  text: In acme/cli, retries go through `with_backoff()`; flag a bare loop, not a missing jitter.
+                  source_comment_ids: [901]
+                  written_at: "2026-11-30T09:30:08Z"
+                  undone_at: null
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+  /lessons/{id}/undo:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer}
+    post:
+      tags: [lessons]
+      operationId: undoLesson
+      summary: Remove a learned rule from the reviewer's memory.
+      responses:
+        "200":
+          description: The lesson, now undone.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Lesson"}
+              example:
+                id: 17
+                connection_id: gh-2
+                repo: acme/cli
+                heading: Retries
+                text: In acme/cli, retries go through `with_backoff()`; flag a bare loop, not a missing jitter.
+                source_comment_ids: [901]
+                written_at: "2026-11-30T09:30:08Z"
+                undone_at: "2026-11-30T10:10:00Z"
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: The token in `<config dir>/api-token`.
+
+  parameters:
+    ConnectionId:
+      name: id
+      in: path
+      required: true
+      schema: {$ref: "#/components/schemas/ConnectionIdValue"}
+    ReviewId:
+      name: id
+      in: path
+      required: true
+      schema: {type: integer}
+    Ref:
+      name: ref
+      in: path
+      required: true
+      description: The opaque `ref` of a change request, URL-encoded as one segment.
+      schema: {type: string}
+      example: gl-1%3Aacme%2Fapi%3A12
+
+  responses:
+    Unauthorized:
+      description: Missing or wrong bearer token.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: {code: unauthorized, message: missing or invalid bearer token}}
+    NotFound:
+      description: No such resource.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: {code: not_found, message: no connection gl-9}}
+    Conflict:
+      description: Not possible in the resource's current state.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: {code: conflict, message: review 41 is done; only failed or stalled reviews can be retried}}
+    Unprocessable:
+      description: The request was understood but refused (bad value, or the host rejected the token).
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: {code: read-token-can-write, message: the read token can write; use a read-only token}}
+    HostError:
+      description: The code host failed or refused the call.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: {code: token-expired, message: the host answered 401 for connection gl-1}}
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              description: Stable, machine-readable (`unauthorized`, `not_found`, `conflict`, `invalid`, `token-expired`, `read-token-can-write`, `host-error`, ...).
+            message: {type: string}
+
+    Ok:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+
+    Health:
+      type: object
+      required: [version, api, uptime_s]
+      properties:
+        version: {type: string}
+        api: {type: string, const: v1}
+        uptime_s: {type: integer, minimum: 0}
+
+    PauseState:
+      type: object
+      required: [paused]
+      properties:
+        paused: {type: boolean}
+
+    HostKind:
+      type: string
+      enum: [gitlab, github]
+
+    ConnectionIdValue:
+      type: string
+      pattern: "^[a-z0-9][a-z0-9-]{0,31}$"
+      description: Assigned by the service. Never contains `:`.
+
+    ScopeMode:
+      type: string
+      enum: [all, selected]
+      description: |
+        `all`: change requests in any repo the read token can see. `selected`: only those in `repos`.
+        Either way only change requests where you are a requested reviewer are reviewed (on GitHub: requested,
+        or already reviewed by you).
+
+    Connection:
+      type: object
+      required: [id, host_kind, base_url, label, account, scope, repos, has_write_token, read_only, verified, scopes,
+                 created_at, last_ok_at, last_error]
+      additionalProperties: false
+      properties:
+        id: {$ref: "#/components/schemas/ConnectionIdValue"}
+        host_kind: {$ref: "#/components/schemas/HostKind"}
+        base_url:
+          type: string
+          format: uri
+          description: The web base URL, with a path prefix for self-hosted GitLab or GitHub Enterprise.
+        label: {type: string}
+        account: {type: [string, "null"], description: The username the read token belongs to.}
+        scope: {$ref: "#/components/schemas/ScopeMode"}
+        repos:
+          type: array
+          items: {type: string}
+          description: Watched repo full names when `scope` is `selected` (empty for `all`).
+        has_write_token: {type: boolean, description: Without a write token the connection reviews but posts nothing.}
+        read_only:
+          type: [boolean, "null"]
+          description: Whether the read token can only read; null when the host cannot tell.
+        verified:
+          type: boolean
+          description: Whether `read_only` and `scopes` come from the host. GitHub fine-grained tokens are never verified.
+        scopes:
+          type: array
+          items: {type: string}
+        created_at: {type: string, format: date-time}
+        last_ok_at: {type: [string, "null"], format: date-time}
+        last_error:
+          type: [string, "null"]
+          description: "The last poll error for this connection (`token-expired`, `host-error 502`, ...), cleared by a good poll."
+
+    ConnectionSummary:
+      type: object
+      required: [id, host_kind, base_url, label, account, scope, has_write_token, read_only, verified, last_ok_at, last_error]
+      additionalProperties: false
+      properties:
+        id: {$ref: "#/components/schemas/ConnectionIdValue"}
+        host_kind: {$ref: "#/components/schemas/HostKind"}
+        base_url: {type: string, format: uri}
+        label: {type: string}
+        account: {type: [string, "null"]}
+        scope: {$ref: "#/components/schemas/ScopeMode"}
+        has_write_token: {type: boolean}
+        read_only: {type: [boolean, "null"]}
+        verified: {type: boolean}
+        last_ok_at: {type: [string, "null"], format: date-time}
+        last_error: {type: [string, "null"]}
+
+    ConnectionCreate:
+      type: object
+      required: [host_kind, base_url, label, read_token]
+      additionalProperties: false
+      properties:
+        host_kind: {$ref: "#/components/schemas/HostKind"}
+        base_url: {type: string, format: uri}
+        label: {type: string, minLength: 1}
+        read_token: {type: string, minLength: 1, writeOnly: true}
+        write_token: {type: string, minLength: 1, writeOnly: true}
+        scope:
+          $ref: "#/components/schemas/ScopeMode"
+          description: Defaults to `selected` with no repos, so nothing is reviewed until repos are picked.
+        repos:
+          type: array
+          items: {type: string}
+
+    ConnectionUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        label: {type: string, minLength: 1}
+        scope: {$ref: "#/components/schemas/ScopeMode"}
+        repos:
+          type: array
+          items: {type: string}
+        read_token: {type: string, minLength: 1, writeOnly: true}
+        write_token:
+          type: [string, "null"]
+          minLength: 1
+          writeOnly: true
+          description: A new write token, or null to remove it (the connection then posts nothing).
+
+    TestResult:
+      type: object
+      required: [ok, account, scopes, read_only, verified, error]
+      additionalProperties: false
+      properties:
+        ok: {type: boolean}
+        account: {type: [string, "null"]}
+        scopes:
+          type: array
+          items: {type: string}
+        read_only: {type: [boolean, "null"]}
+        verified: {type: boolean}
+        error: {type: [string, "null"]}
+
+    Repo:
+      type: object
+      required: [id, full_name, web_url, watched]
+      additionalProperties: false
+      properties:
+        id: {type: string, description: The host's repo id.}
+        full_name: {type: string, description: "`group/sub/repo` on GitLab, `owner/repo` on GitHub."}
+        web_url: {type: string, format: uri}
+        watched: {type: boolean}
+
+    RepoPage:
+      type: object
+      required: [repos, next_page]
+      additionalProperties: false
+      properties:
+        repos:
+          type: array
+          items: {$ref: "#/components/schemas/Repo"}
+        next_page: {type: [string, "null"], description: Pass as `page` for the next page; null on the last page.}
+
+    ChangeRequestStatus:
+      type: string
+      enum: [requested, due, settle, running, reviewed, baseline, failed, unknown]
+      description: |
+        `requested`: Review now was asked and has not started. `due`: will start at the next tick. `settle`: waiting
+        `settle_s` after the newest push. `running`. `reviewed`: reviewed at the current head. `baseline`: seen
+        before the connection was added and not reviewed (Review now can start it). `failed`: the review at this
+        head failed (Retry). `unknown`.
+
+    ChangeRequestRow:
+      type: object
+      required: [ref, connection_id, host_kind, repo, number, display_ref, title, author, web_url, draft, head, status,
+                 requested, head_seen_at, settle_s, set_refs]
+      additionalProperties: false
+      properties:
+        ref: {type: string, description: "Opaque key `<connection_id>:<repo>:<number>`."}
+        connection_id: {$ref: "#/components/schemas/ConnectionIdValue"}
+        host_kind: {$ref: "#/components/schemas/HostKind"}
+        repo: {type: string}
+        number: {type: integer}
+        display_ref: {type: string, description: "`acme/api!12` (GitLab) or `acme/api#12` (GitHub)."}
+        title: {type: string}
+        author: {type: string}
+        web_url: {type: string, format: uri}
+        draft: {type: boolean}
+        head: {type: string, description: Short head SHA.}
+        status: {$ref: "#/components/schemas/ChangeRequestStatus"}
+        requested: {type: boolean, description: A Review now request is standing.}
+        head_seen_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the newest head in this change request's set was first seen; it settles `settle_s` later.
+        settle_s: {type: integer}
+        set_refs:
+          type: array
+          items: {type: string}
+          description: Refs reviewed together with this one (a cross-repo set), including this one.
+
+    ReviewStatus:
+      type: string
+      enum: [queued, running, done, stalled, failed, skipped-closed, skipped-head-moved, baseline]
+
+    Verdict:
+      type: [string, "null"]
+      enum: [none, needs_changes, critical, null]
+
+    ReviewMember:
+      type: object
+      required: [ref, display_ref, title, head]
+      additionalProperties: false
+      properties:
+        ref: {type: string}
+        display_ref: {type: string}
+        title: {type: [string, "null"]}
+        head: {type: string, description: Short head SHA the review ran at.}
+
+    ReviewRow:
+      type: object
+      required: [id, kind, status, verdict, started_at, finished_at, members, comment_count, nothing_landed, error]
+      properties:
+        id: {type: integer}
+        kind: {type: string, enum: [auto, manual]}
+        status: {$ref: "#/components/schemas/ReviewStatus"}
+        verdict: {$ref: "#/components/schemas/Verdict"}
+        started_at: {type: [string, "null"], format: date-time}
+        finished_at: {type: [string, "null"], format: date-time}
+        members:
+          type: array
+          items: {$ref: "#/components/schemas/ReviewMember"}
+        comment_count: {type: integer}
+        nothing_landed: {type: boolean, description: Posting started but every post failed.}
+        error: {type: [string, "null"]}
+
+    Comment:
+      type: object
+      required: [id, review_id, ref, display_ref, path, line, rule, pass, severity, confidence, kind, body, web_url,
+                 posted_at, outcome, outcome_at]
+      additionalProperties: false
+      properties:
+        id: {type: integer}
+        review_id: {type: integer}
+        ref: {type: string}
+        display_ref: {type: string}
+        path: {type: [string, "null"]}
+        line: {type: [integer, "null"]}
+        rule: {type: [string, "null"]}
+        pass: {type: [string, "null"], description: "The review pass that found it (correctness, style, design, verification, legibility, ...)."}
+        severity: {type: string, enum: [blocker, major, minor, nit]}
+        confidence: {type: string, enum: [high, medium, low]}
+        kind: {type: string, enum: [finding, question]}
+        body: {type: string}
+        web_url: {type: [string, "null"], format: uri}
+        posted_at: {type: [string, "null"], format: date-time}
+        outcome: {type: string, enum: [open, accepted, rejected, answered, ignored]}
+        outcome_at: {type: [string, "null"], format: date-time}
+
+    ReviewDetail:
+      allOf:
+        - $ref: "#/components/schemas/ReviewRow"
+        - type: object
+          required: [comments, log_tail]
+          properties:
+            comments:
+              type: array
+              items: {$ref: "#/components/schemas/Comment"}
+            log_tail: {type: string}
+
+    RunRow:
+      type: object
+      required: [id, job, started_at, finished_at, result, error]
+      additionalProperties: false
+      properties:
+        id: {type: integer}
+        job: {type: string, enum: [review, learn]}
+        started_at: {type: [string, "null"], format: date-time}
+        finished_at: {type: [string, "null"], format: date-time}
+        result: {type: [string, "null"]}
+        error: {type: [string, "null"]}
+
+    Settings:
+      type: object
+      required: [tick_s, settle_s, review_timeout_s]
+      additionalProperties: false
+      properties:
+        tick_s:
+          type: integer
+          enum: [60, 120, 300, 600, 900, 1800]
+          description: Seconds between checks of the code hosts.
+        settle_s:
+          type: integer
+          enum: [0, 120, 300, 600, 1200]
+          description: Seconds a head must be old before its set is due.
+        review_timeout_s:
+          type: integer
+          readOnly: true
+          description: A review running longer than this is stalled (from config.toml).
+
+    SettingsUpdate:
+      type: object
+      required: [tick_s, settle_s]
+      additionalProperties: false
+      properties:
+        tick_s: {type: integer, enum: [60, 120, 300, 600, 900, 1800]}
+        settle_s: {type: integer, enum: [0, 120, 300, 600, 1200]}
+
+    Lesson:
+      type: object
+      required: [id, connection_id, repo, heading, text, source_comment_ids, written_at, undone_at]
+      additionalProperties: false
+      properties:
+        id: {type: integer}
+        connection_id: {$ref: "#/components/schemas/ConnectionIdValue"}
+        repo: {type: [string, "null"]}
+        heading: {type: string}
+        text: {type: string}
+        source_comment_ids:
+          type: array
+          items: {type: integer}
+        written_at: {type: string, format: date-time}
+        undone_at: {type: [string, "null"], format: date-time}
+
+    ServiceStatus:
+      type: object
+      required: [paused, pause_reason, next_tick_at, running_review_id, settings]
+      additionalProperties: false
+      properties:
+        paused: {type: boolean}
+        pause_reason: {type: [string, "null"]}
+        next_tick_at: {type: [string, "null"], format: date-time}
+        running_review_id: {type: [integer, "null"]}
+        settings: {$ref: "#/components/schemas/Settings"}
+
+    State:
+      type: object
+      required: [service, connections, queue, reviews, runs]
+      additionalProperties: false
+      properties:
+        service: {$ref: "#/components/schemas/ServiceStatus"}
+        connections:
+          type: array
+          items: {$ref: "#/components/schemas/ConnectionSummary"}
+        queue:
+          type: array
+          items: {$ref: "#/components/schemas/ChangeRequestRow"}
+          description: Open change requests you are asked to review.
+        reviews:
+          type: array
+          items: {$ref: "#/components/schemas/ReviewRow"}
+          description: The latest reviews, newest first.
+        runs:
+          type: array
+          items: {$ref: "#/components/schemas/RunRow"}
+          description: The latest service runs (review ticks and learn passes), newest first.
