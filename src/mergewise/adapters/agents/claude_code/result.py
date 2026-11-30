@@ -51,9 +51,12 @@ def _member(m, refs: set[ChangeRef] | None) -> MemberResult:
         raise _Bad(f"bad member ref {m['ref']!r}") from None
     if refs is not None and ref not in refs:
         raise _Bad(f"member {ref.key} is not in this review")
+    head = m.get("head_sha")
+    if head is not None and not isinstance(head, str):
+        raise _Bad(f"{ref.key}: head_sha must be a string")
     payload = m.get("payload")
     if payload is None:
-        return MemberResult(ref, None)
+        return MemberResult(ref, None, head_sha=head)
     if not isinstance(payload, dict):
         raise _Bad(f"{ref.key}: payload is not an object")
     extra = sorted(set(payload) - {"comments", "summary"})
@@ -64,7 +67,7 @@ def _member(m, refs: set[ChangeRef] | None) -> MemberResult:
     if not isinstance(comments, list) or not isinstance(summary, str):
         raise _Bad(f"{ref.key}: comments must be a list and summary a string")
     try:
-        return MemberResult(ref, [_comment(c) for c in comments], summary)
+        return MemberResult(ref, [_comment(c) for c in comments], summary, head_sha=head)
     except _Bad as e:
         raise _Bad(f"{ref.key}: {e}") from None
 

@@ -193,3 +193,15 @@ def test_format_and_parse_refs():
 def test_fetch_head_ref():
     h, _ = host({})
     assert h.fetch_head_ref(ChangeRef("gl-1", "acme/api", 12)) == "refs/merge-requests/12/head"
+
+
+def test_diff_refs_and_delete_note():
+    one = fixture("reviewer_mrs_page1.json")[0]
+    one = {**one, "diff_refs": {"base_sha": "B1", "start_sha": "S1", "head_sha": "9f2c1ab0aa"}}
+    base = f"{API}/projects/acme%2Fapi/merge_requests/12"
+    h, t = host({**ME, ("GET", base): (200, {}, one), ("DELETE", f"{base}/notes/501"): (204, {}, b"")})
+    ref = ChangeRef("gl-1", "acme/api", 12)
+    d = h.diff_refs(ref)
+    assert (d.base_sha, d.start_sha, d.head_sha) == ("B1", "S1", "9f2c1ab0aa")
+    h.delete_note(ref, "501", "d1a2")
+    assert t.calls[-1]["method"] == "DELETE" and t.calls[-1]["path"] == f"{base}/notes/501"

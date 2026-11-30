@@ -84,3 +84,9 @@ def test_order_due_forced_first_then_oldest_settled():
     sets = [([A], T0 + timedelta(seconds=50), False), ([B], T0, False), ([ChangeRef("gh-2", "acme/cli", 3)], T0 +
             timedelta(seconds=99), True)]
     assert order_due(sets) == [[ChangeRef("gh-2", "acme/cli", 3)], [B], [A]]
+
+
+def test_undone_review_counts_as_reviewed_but_review_now_redoes_it():
+    hist = SetHistory(False, {A: "H1"}, False, None, False, redo_allowed=True)
+    assert set_status([m(last="H1")], hist, LATER, 600) == ("reviewed", None)
+    assert set_status([m(last="H1", seen=LATER)], hist, LATER, 600, forced=True) == ("due", None)

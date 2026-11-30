@@ -226,3 +226,14 @@ def test_migration_from_v1_keeps_reviews(tmp_path):
     assert upgraded.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert upgraded.execute("PRAGMA foreign_key_check").fetchall() == []
     upgraded.close()
+
+
+def test_delete_comments_of_a_review_keeping_some(s):
+    rid = s.reviews.add(review())
+    other = s.reviews.add(review())
+    for rv, note in ((rid, "n1"), (rid, "n2"), (rid, None), (other, "n3")):
+        s.comments.add(StoredComment(None, rv, GL, "d", note, None, None, None, None, "nit", "low", "finding", "b",
+                                     None, T0, "H1"))
+    s.comments.delete_for_review(rid, keep_note_ids={"n2"})
+    assert [c.note_id for c in s.comments.for_review(rid)] == ["n2"]
+    assert [c.note_id for c in s.comments.for_review(other)] == ["n3"]

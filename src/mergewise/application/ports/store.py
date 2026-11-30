@@ -154,6 +154,10 @@ class CommentRepo(Protocol):
         """Ids of every note the tool posted (so its own notes never count as a hand review)."""
         ...
 
+    def delete_for_review(self, review_id: int, keep_note_ids: set[str]) -> None:
+        """Drop a review's comment rows, except those whose note is in keep_note_ids (undo)."""
+        ...
+
     def set_outcome(self, comment_id: int, outcome: Outcome, at: datetime, evidence: str | None) -> None: ...
 
 

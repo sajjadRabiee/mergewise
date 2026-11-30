@@ -30,6 +30,7 @@ class SetHistory:
     failed_at_heads: bool  # the latest review at the current heads failed or stalled
     retry_refusal: str | None  # why that failed review may not be retried (Review now), or None
     baseline_only: bool  # some member counts as reviewed only through the go-live baseline
+    redo_allowed: bool = False  # the review at these heads was undone: Review now may review them again
 
 
 def set_status(members: list[MemberState], history: SetHistory, now: datetime, settle_s: int,
@@ -48,7 +49,7 @@ def set_status(members: list[MemberState], history: SetHistory, now: datetime, s
     def reviewed() -> tuple[SetStatus, str | None]:
         return "reviewed", "baseline" if history.baseline_only else None
 
-    baseline_blocks = forced and history.baseline_only
+    baseline_blocks = forced and (history.baseline_only or history.redo_allowed)
     if all(m.head_sha == m.last_reviewed_head for m in members) and not baseline_blocks:
         return reviewed()
     if history.last_reviewed_heads is not None:

@@ -288,6 +288,12 @@ class SqliteComments(_Base):
     def note_ids(self) -> set[str]:
         return {r[0] for r in self._all("SELECT note_id FROM comments WHERE note_id IS NOT NULL")}
 
+    def delete_for_review(self, review_id: int, keep_note_ids: set[str]) -> None:
+        keep = sorted(keep_note_ids)
+        marks = ",".join("?" * len(keep))
+        clause = f" AND (note_id IS NULL OR note_id NOT IN ({marks}))" if keep else ""
+        self._run(f"DELETE FROM comments WHERE review_id = ?{clause}", (review_id, *keep))
+
     def set_outcome(self, comment_id: int, outcome: Outcome, at: datetime, evidence: str | None) -> None:
         self._run("UPDATE comments SET outcome=?, outcome_at=?, outcome_evidence=? WHERE id=?",
                   (str(outcome), _ts(at), evidence, comment_id))

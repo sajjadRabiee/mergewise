@@ -9,6 +9,7 @@ from typing import Literal
 from mergewise.application.ports.code_host import (
     Account,
     CodePosition,
+    DiffRefs,
     PostedNote,
     Repo,
     RepoPage,
@@ -127,6 +128,14 @@ class FakeCodeHost:
     def pushed_at(self, ref: ChangeRef, head: str) -> datetime | None:
         self._check("pushed_at")
         return self.pushed.get((ref, head))
+
+    def diff_refs(self, ref: ChangeRef) -> DiffRefs:
+        self._check("diff_refs")
+        return DiffRefs("B", "S", self.get_change_request(ref).head_sha)
+
+    def delete_note(self, ref: ChangeRef, note_id: str, thread_id: str | None) -> None:
+        self._check("delete_note")
+        self.posted.append(("delete", ref, note_id))
 
     def list_threads(self, ref: ChangeRef) -> list[Thread]:
         self._check("list_threads")
@@ -343,6 +352,11 @@ class InMemoryComments:
 
     def note_ids(self) -> set[str]:
         return {c.note_id for c in self._rows.values() if c.note_id}
+
+    def delete_for_review(self, review_id: int, keep_note_ids: set[str]) -> None:
+        for cid, c in list(self._rows.items()):
+            if c.review_id == review_id and c.note_id not in keep_note_ids:
+                del self._rows[cid]
 
     def set_outcome(self, comment_id: int, outcome: Outcome, at: datetime, evidence: str | None) -> None:
         self._rows[comment_id] = replace(self._rows[comment_id], outcome=outcome, outcome_at=at,

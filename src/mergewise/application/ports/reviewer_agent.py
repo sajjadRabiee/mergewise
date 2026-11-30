@@ -62,6 +62,7 @@ class MemberResult:
     ref: ChangeRef
     comments: list[ResultComment] | None  # None: no payload for this member (nothing to post)
     summary: str = ""
+    head_sha: str | None = None  # the head the review says it read
 
 
 @dataclass(frozen=True)

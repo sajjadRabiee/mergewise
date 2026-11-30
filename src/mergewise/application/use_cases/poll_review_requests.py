@@ -17,16 +17,15 @@ from mergewise.domain.connection import Connection
 from mergewise.domain.policies.due import MemberState, SetHistory, order_due, set_status
 from mergewise.domain.policies.exclusion import is_excluded
 from mergewise.domain.policies.settle import newest_seen
-from mergewise.domain.review import Review, ReviewStatus
+from mergewise.domain.review import ReviewStatus
 from mergewise.domain.review_set import group_sets, set_key
 
 from .errors import Busy
+from .review_rules import ADVANCE_REFUSALS, failed_at_heads, retry_refusal, undone_at_heads  # noqa: F401
 
 FORCE_PREFIX = "force:"
 FORCE_TTL = timedelta(hours=1)  # a Review now request older than this is dropped
 EXPANSION_LOOKBACK = timedelta(days=30)  # sibling repos searched: open change requests, or a head seen this recently
-# record refusals that count the heads as reviewed: never retried at those heads
-ADVANCE_REFUSALS = ("hand-reviewed", "not-mine", "secret-in-payload")
 WRITE_PAUSES = ("write-token", "write-keychain")
 PAUSED_REASON = "paused_reason"
 
@@ -225,11 +224,12 @@ class PollReviewRequests:
                 st = self._status(refs, now, forced=False)
             if st is None or st[0] != "due":
                 continue
+            redo = bool(hit) and self._undone(refs)
             skip_all = True
             for ref in refs:
                 t = self.s.change_requests.get(ref)
-                if t.cr.head_sha == t.last_reviewed_head and not (hit and t.baseline):
-                    continue  # reviewed at this head (Review now: a go-live baseline is not a review)
+                if t.cr.head_sha == t.last_reviewed_head and not (hit and (t.baseline or redo)):
+                    continue  # reviewed at this head (Review now: a go-live baseline or an undone review is not)
                 me = me or host.whoami().id
                 if self._hand_reviewed(host, ref, t.head_seen_at or now, me, known_notes):
                     self.s.change_requests.set_last_reviewed_head(ref, t.cr.head_sha)
@@ -261,6 +261,10 @@ class PollReviewRequests:
                 return True
         return False
 
+    def _undone(self, refs: list[ChangeRef]) -> bool:
+        current = {r: self.s.change_requests.get(r).cr.head_sha for r in refs}
+        return undone_at_heads(self.s.reviews.for_set(set_key(refs)), current)
+
     def _status(self, refs: list[ChangeRef], now: datetime, forced: bool):
         tracked = [self.s.change_requests.get(r) for r in refs]
         if any(t is None for t in tracked):
@@ -272,43 +276,15 @@ class PollReviewRequests:
         if last is None and history_rows:
             last = {}  # a review was started for this set but none advanced its heads
         current = {t.cr.ref: t.cr.head_sha for t in tracked}
-        failed = self._failed_at_heads(history_rows, current)
+        failed = failed_at_heads(history_rows, current)
         history = SetHistory(
             running=running, last_reviewed_heads=last, failed_at_heads=failed is not None,
-            retry_refusal=self._retry_refusal(failed, history_rows, current) if failed else None,
-            baseline_only=any(t.baseline and t.last_reviewed_head == t.cr.head_sha for t in tracked))
+            retry_refusal=retry_refusal(failed, history_rows, current) if failed else None,
+            baseline_only=any(t.baseline and t.last_reviewed_head == t.cr.head_sha for t in tracked),
+            redo_allowed=undone_at_heads(history_rows, current))
         members = [MemberState(t.cr.ref, t.cr.state == "opened", t.cr.i_am_reviewer, t.cr.head_sha,
                                t.last_reviewed_head, t.head_seen_at) for t in tracked]
         return set_status(members, history, now, self.settle_s(), forced=forced)
-
-    @staticmethod
-    def _failed_at_heads(history_rows: list[Review], current: dict) -> Review | None:
-        """The latest auto review of the set at exactly these heads, when it failed or stalled and Retry was not
-        pressed."""
-        for r in history_rows:
-            if r.kind == "auto" and r.status != ReviewStatus.BASELINE and r.heads == current:
-                failed = r.status in (ReviewStatus.FAILED, ReviewStatus.STALLED) and r.retry_requested_at is None
-                return r if failed else None
-        return None
-
-    @staticmethod
-    def _retry_refusal(r: Review, history_rows: list[Review], current: dict) -> str | None:
-        """Why a failed or stalled review may not be retried (Retry, or Review now acting as one); None when it
-        may. Only the latest auto review of its set, at the heads it has now, never one record refused on purpose,
-        and never one whose posting started unless nothing landed: nothing is reviewed twice."""
-        if r.status not in (ReviewStatus.FAILED, ReviewStatus.STALLED):
-            return f"review is {r.status}, not stalled or failed"
-        latest = max((x.id for x in history_rows if x.kind == "auto"), default=None)
-        if r.id != latest:
-            return "not the latest auto review of its set"
-        if r.heads != current:
-            return "the set's heads moved on since this review"
-        refusal = (r.error or "").split(":", 1)[0]
-        if refusal in ADVANCE_REFUSALS:
-            return f"{refusal}: record counted these heads as reviewed"
-        if r.posted_at is not None and not r.nothing_landed:
-            return "posting-started"
-        return None
 
     # ------------------------------------------------------------------ Review now
     def _force_request(self, ref: ChangeRef) -> dict | None:

@@ -64,6 +64,15 @@ class CodePosition:
 
 
 @dataclass(frozen=True)
+class DiffRefs:
+    """The SHAs a diff position is anchored to: base, start (the merge base) and head."""
+
+    base_sha: str
+    start_sha: str
+    head_sha: str
+
+
+@dataclass(frozen=True)
 class Note:
     id: str
     author: str
@@ -108,6 +117,8 @@ class CodeHost(Protocol):
 
     def pushed_at(self, ref: ChangeRef, head: str) -> datetime | None: ...
 
+    def diff_refs(self, ref: ChangeRef) -> DiffRefs: ...
+
     def list_threads(self, ref: ChangeRef) -> list[Thread]: ...
 
     def post_inline(self, ref: ChangeRef, at: CodePosition, body: str) -> PostedNote: ...
@@ -117,6 +128,8 @@ class CodeHost(Protocol):
     def reply(self, ref: ChangeRef, thread_id: str, body: str) -> PostedNote: ...
 
     def approve(self, ref: ChangeRef) -> None: ...
+
+    def delete_note(self, ref: ChangeRef, note_id: str, thread_id: str | None) -> None: ...
 
     def clone_url(self, repo: str) -> str: ...
 

@@ -6,6 +6,7 @@ from mergewise.adapters.hosts.http import HttpClient, Transport
 from mergewise.application.ports.code_host import (
     Account,
     CodePosition,
+    DiffRefs,
     HostError,
     PostedNote,
     Repo,
@@ -110,6 +111,12 @@ class GitLabHost:
             return None
         return mapping.push_time(versions, head)
 
+    def diff_refs(self, ref: ChangeRef) -> DiffRefs:
+        d = self.http.get(self._mr(ref)).get("diff_refs") or {}
+        if not d.get("head_sha"):
+            raise HostError(409, f"{format_ref(ref)} has no diff refs (empty or closed)")
+        return DiffRefs(d.get("base_sha") or "", d.get("start_sha") or "", d["head_sha"])
+
     # -- threads and posting
     def list_threads(self, ref: ChangeRef) -> list[Thread]:
         return [mapping.thread(d) for d in self._all_pages(f"{self._mr(ref)}/discussions", {})]
@@ -135,6 +142,9 @@ class GitLabHost:
 
     def approve(self, ref: ChangeRef) -> None:
         self.http.request("POST", f"{self._mr(ref)}/approve")
+
+    def delete_note(self, ref: ChangeRef, note_id: str, thread_id: str | None) -> None:
+        self.http.request("DELETE", f"{self._mr(ref)}/notes/{quote(str(note_id), safe='')}")
 
     # -- git
     def clone_url(self, repo: str) -> str:
