@@ -1,0 +1,12 @@
+# Local planning docs contain private context; never tracked.
+docs/superpowers/
+.superpowers/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+.DS_Store
