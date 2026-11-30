@@ -460,3 +460,12 @@ def test_approve_pins_the_reviewed_head_at_the_host():
     w = done_world()
     w.record.approve(A)
     assert w.host.approved_heads == {A: "H1"}
+
+
+def test_a_member_left_out_of_the_result_is_never_counted_as_reviewed():
+    w = World()
+    only_a = replace(w.result(a=[comment()]), members=[MemberResult(A, [comment()], "S", head_sha="H1")])
+    w.record.record(w.rid, only_a)
+    r = w.review()
+    assert r.status == ReviewStatus.FAILED and r.error == f"invalid-result: missing member {B.key}"
+    assert w.host.posted == [] and w.heads() == {A: None, B: None}

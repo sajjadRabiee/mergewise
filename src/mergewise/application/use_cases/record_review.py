@@ -263,6 +263,9 @@ class RecordReview:
         unknown = [r.key for r in refs if r not in review.heads]
         if unknown:
             return self._refuse(review, f"unknown-ref: {', '.join(unknown)} not in this review")
+        missing = sorted(r.key for r in review.heads if r not in refs)
+        if missing:  # a member the reviewer left out was not reviewed: never count its head as reviewed
+            return self._refuse(review, f"invalid-result: missing member {', '.join(missing)}")
         if result.error:
             return self._refuse(review, str(result.error)[:200])
         to_post = [m for m in result.members if _has_payload(m)]
