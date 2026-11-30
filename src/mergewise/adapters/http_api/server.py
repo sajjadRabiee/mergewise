@@ -16,6 +16,12 @@ from .routes import Request, Response, Routes
 from .sse import HEARTBEAT, HEARTBEAT_S
 
 BASE = "/api/v1"
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
 log = logging.getLogger("mergewise.http")
 
 
@@ -61,6 +67,11 @@ def make_server(app, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
         def _origins(self) -> set[str]:
             bound = self.server.server_address[1]
             return set(app.config.cors_origins) | {f"http://127.0.0.1:{bound}", f"http://localhost:{bound}"}
+
+        def end_headers(self) -> None:
+            for name, value in SECURITY_HEADERS.items():  # every response: API, dashboard, errors, events
+                self.send_header(name, value)
+            super().end_headers()
 
         def _cors(self) -> None:
             origin = self.headers.get("Origin")
