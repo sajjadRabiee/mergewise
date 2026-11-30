@@ -181,3 +181,16 @@ def test_approve_sends_the_commit_id():
     h, t = host({("POST", "/repos/acme/cli/pulls/7/reviews"): (200, {}, {"id": 1})})
     h.approve(PR7, head_sha="H1")
     assert t.calls[-1]["body"] == {"event": "APPROVE", "commit_id": "H1"}
+
+
+@pytest.mark.parametrize("scopes,writable", [
+    ("read:org, read:user, user:email", None), ("read:packages", None),
+    ("gist", "gist"), ("repo:status", "repo:status"), ("read:org, workflow", "workflow"), ("notifications", "notifications"),
+    ("user", "user"), ("project", "project"), ("security_events", "security_events"), ("codespace", "codespace"),
+])
+def test_only_read_scopes_count_as_read_only(scopes, writable):
+    h, _ = host({("GET", "/user"): (200, {"x-oauth-scopes": scopes}, fixture("user.json"))})
+    info = h.token_scopes()
+    assert info.verified and info.read_only is (writable is None)
+    if writable:
+        assert f"(scope {writable})" in info.warning

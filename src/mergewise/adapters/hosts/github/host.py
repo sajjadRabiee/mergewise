@@ -25,10 +25,14 @@ CLASSIC_CAN_WRITE = ("This classic token can write (scope {scope}). Use a fine-g
                      "Pull requests: read as the read token.")
 
 
+READ_ONLY_SCOPES = ("user:email",)  # plus every read:* scope
+
+
 def writable_scope(scopes) -> str | None:
-    """The first classic-token scope that can write, or None when every scope only reads."""
+    """The first classic-token scope that is not known to only read, or None when every scope only reads.
+    An allow-list: a scope GitHub adds later counts as able to write until listed here."""
     for s in scopes:
-        if s in ("repo", "public_repo") or s.startswith(("write:", "admin:", "delete")):
+        if not (s.startswith("read:") or s in READ_ONLY_SCOPES):
             return s
     return None
 
