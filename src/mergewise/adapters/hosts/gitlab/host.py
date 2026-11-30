@@ -17,6 +17,7 @@ from mergewise.application.ports.code_host import (
 )
 from mergewise.domain.change_request import ChangeRef, ChangeRequest
 from mergewise.domain.connection import Connection, RepoScope
+from mergewise.domain.policies.classify import FileDiff
 
 from . import mapping
 from .mapping import format_ref, parse_web_ref  # noqa: F401 - the GitLab ref formats live here
@@ -116,6 +117,11 @@ class GitLabHost:
         if not d.get("head_sha"):
             raise HostError(409, f"{format_ref(ref)} has no diff refs (empty or closed)")
         return DiffRefs(d.get("base_sha") or "", d.get("start_sha") or "", d["head_sha"])
+
+    def compare(self, repo: str, from_sha: str, to_sha: str) -> list[FileDiff]:
+        data = self.http.get(f"/projects/{_enc(repo)}/repository/compare",
+                             {"from": from_sha, "to": to_sha, "straight": "true"})
+        return [FileDiff(d.get("old_path") or "", d.get("diff") or "") for d in (data or {}).get("diffs") or []]
 
     # -- threads and posting
     def list_threads(self, ref: ChangeRef) -> list[Thread]:

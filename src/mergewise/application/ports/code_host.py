@@ -5,6 +5,7 @@ from typing import Literal, Protocol, runtime_checkable
 
 from mergewise.domain.change_request import ChangeRef, ChangeRequest
 from mergewise.domain.connection import RepoScope
+from mergewise.domain.policies.classify import FileDiff
 
 
 class HostError(Exception):
@@ -80,6 +81,7 @@ class Note:
     body: str
     created_at: datetime
     system: bool = False
+    kind: str = ""  # host-neutral meaning of a system note: "line_changed" when the host says the line changed
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,10 @@ class CodeHost(Protocol):
     def pushed_at(self, ref: ChangeRef, head: str) -> datetime | None: ...
 
     def diff_refs(self, ref: ChangeRef) -> DiffRefs: ...
+
+    def compare(self, repo: str, from_sha: str, to_sha: str) -> list[FileDiff]:
+        """The per-file unified diffs between two commits (HostError 404 when one is gone, e.g. after a force push)."""
+        ...
 
     def list_threads(self, ref: ChangeRef) -> list[Thread]: ...
 

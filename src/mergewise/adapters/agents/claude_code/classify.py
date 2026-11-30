@@ -2,7 +2,7 @@
 import json
 import re
 
-from mergewise.application.ports.reviewer_agent import Classification
+from mergewise.application.ports.reviewer_agent import Classification, ClassificationFailed
 
 LABELS = ("confirm", "correct", "answer", "other")
 REPLY_MAX, COMMENT_MAX, RULE_MAX = 2000, 1500, 300
@@ -29,7 +29,7 @@ wrong: true only for "correct" when the reply shows the comment's claim was fact
 else false."""
 
 
-class ClassifyError(Exception):
+class ClassifyError(ClassificationFailed):
     """claude could not run or returned an error: the reply stays unclassified and is retried later."""
 
 

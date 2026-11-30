@@ -404,3 +404,21 @@ def test_review_now_still_works_after_undo():
     request_review_now(w.stores.settings, A, "H1", w.clock.now())
     report = poll(w).poll()
     assert report.started is not None and w.started and A in w.started[0]
+
+
+def test_refuted_and_facts_are_kept_for_learning():
+    w = World()
+    result = replace(w.result(a=[comment()]), raw={
+        "refuted": [{"ref": A.key, "rule": "n-plus-one", "file": "a.py", "line": 3, "refutation": "loop reads a cache"}],
+        "facts": [{"ref": A.key, "text": "the export table has 2M rows"}, "not an object"]})
+    w.record.record(w.rid, result)
+    kinds = [(e.type, e.payload.get("review_id"), e.payload.get("ref")) for e in
+             w.stores.events.unattached(("refuted", "fact"))]
+    assert kinds == [("refuted", w.rid, A.key), ("fact", w.rid, A.key)]
+
+
+def test_secret_refusal_keeps_no_model_notes():
+    w = World()
+    w.record.record(w.rid, replace(w.result(a=[comment(body=f"x {WRITE}")]),
+                                   raw={"facts": [{"ref": A.key, "text": "t"}]}))
+    assert w.stores.events.unattached(("fact",)) == []

@@ -202,6 +202,7 @@ class RecordReview:
         tokens = [t for t in (self.secrets.get(conn_id, "read"), self.secrets.get(conn_id, "write")) if t]
         if any(member_has_secret(m, tokens) for m in result.members):
             return self._refuse(review, "secret-in-payload", advance=True)
+        self._keep_model_notes(review, result)
         wrong = sorted(m.ref.key for m in result.members if m.head_sha != review.heads.get(m.ref))
         if wrong:
             return self._refuse(review, f"head-mismatch: {', '.join(wrong)} is not at the head the review started at")
@@ -254,6 +255,21 @@ class RecordReview:
             return RecordReport(review.id, ReviewStatus.FAILED, posted=log.ok, error="post-failed")
         self._finish(review, ReviewStatus.DONE, None, verdict=result.verdict, summary_note_ids=tuple(note_ids))
         return RecordReport(review.id, ReviewStatus.DONE, posted=log.ok)
+
+    def _keep_model_notes(self, review: Review, result: ReviewResult) -> None:
+        """The reviewer's refuted candidates and verified facts, for the learn job. Untrusted text: learn quotes it."""
+        for key, etype in (("refuted", "refuted"), ("facts", "fact")):
+            for item in (result.raw or {}).get(key) or []:
+                if not isinstance(item, dict) or not isinstance(item.get("ref"), str):
+                    continue
+                try:
+                    ref = ChangeRef.parse_key(item["ref"])
+                except ValueError:
+                    continue
+                if ref not in review.heads:
+                    continue
+                payload = {k: v for k, v in item.items() if isinstance(v, (str, int)) and not isinstance(v, bool)}
+                self.s.events.add(None, etype, self.clock.now(), {**payload, "review_id": review.id})
 
     def _store(self, review: Review, m: MemberResult, c, note, posted: bool) -> None:
         now = self.clock.now() if posted else None

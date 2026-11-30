@@ -70,6 +70,26 @@ class LessonRecord:
     undone_at: datetime | None = None
 
 
+@dataclass(frozen=True)
+class EventRecord:
+    id: int
+    comment_id: int | None
+    type: str
+    at: datetime
+    payload: dict
+
+
+@runtime_checkable
+class EventRepo(Protocol):
+    """What happened to posted comments (replies, line changes, closes), and the model's refuted/fact notes."""
+
+    def add(self, comment_id: int | None, type: str, at: datetime, payload: dict) -> int: ...
+
+    def for_comment(self, comment_id: int) -> list[EventRecord]: ...
+
+    def unattached(self, types: tuple[str, ...]) -> list[EventRecord]: ...
+
+
 @runtime_checkable
 class ConnectionRepo(Protocol):
     def next_id(self, host_kind: HostKind) -> str: ...
@@ -153,6 +173,8 @@ class CommentRepo(Protocol):
     def note_ids(self) -> set[str]:
         """Ids of every note the tool posted (so its own notes never count as a hand review)."""
         ...
+
+    def with_outcomes(self, outcomes: tuple[Outcome, ...]) -> list[StoredComment]: ...
 
     def delete_for_review(self, review_id: int, keep_note_ids: set[str]) -> None:
         """Drop a review's comment rows, except those whose note is in keep_note_ids (undo)."""

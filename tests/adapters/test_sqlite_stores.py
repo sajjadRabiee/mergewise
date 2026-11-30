@@ -237,3 +237,24 @@ def test_delete_comments_of_a_review_keeping_some(s):
     s.comments.delete_for_review(rid, keep_note_ids={"n2"})
     assert [c.note_id for c in s.comments.for_review(rid)] == ["n2"]
     assert [c.note_id for c in s.comments.for_review(other)] == ["n3"]
+
+
+def test_events_per_comment_and_global(s):
+    rid = s.reviews.add(review())
+    cid = s.comments.add(StoredComment(None, rid, GL, "d", "n1", None, None, None, None, "nit", "low", "finding", "b",
+                                       None, T0, "H1"))
+    s.events.add(cid, "reply", T0, {"note_id": "r1", "label": "confirm"})
+    s.events.add(cid, "closed", T0, {"state": "merged"})
+    s.events.add(None, "fact", T0, {"ref": GL.key, "text": "t", "review_id": rid})
+    assert [(e.type, e.payload) for e in s.events.for_comment(cid)] == [
+        ("reply", {"note_id": "r1", "label": "confirm"}), ("closed", {"state": "merged"})]
+    assert [e.payload["text"] for e in s.events.unattached(("fact", "refuted"))] == ["t"]
+
+
+def test_comments_with_outcomes(s):
+    rid = s.reviews.add(review())
+    ids = [s.comments.add(StoredComment(None, rid, GL, "d", f"n{i}", None, None, "r", None, "nit", "low", "finding",
+                                        "b", None, T0, "H1")) for i in range(3)]
+    s.comments.set_outcome(ids[0], Outcome.REJECTED, T0, None)
+    s.comments.set_outcome(ids[2], Outcome.ACCEPTED, T0, None)
+    assert [c.id for c in s.comments.with_outcomes((Outcome.REJECTED, Outcome.ACCEPTED))] == [ids[0], ids[2]]

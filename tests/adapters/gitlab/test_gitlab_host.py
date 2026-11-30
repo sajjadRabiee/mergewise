@@ -205,3 +205,19 @@ def test_diff_refs_and_delete_note():
     assert (d.base_sha, d.start_sha, d.head_sha) == ("B1", "S1", "9f2c1ab0aa")
     h.delete_note(ref, "501", "d1a2")
     assert t.calls[-1]["method"] == "DELETE" and t.calls[-1]["path"] == f"{base}/notes/501"
+
+
+def test_compare_and_line_changed_system_notes():
+    base = f"{API}/projects/acme%2Fapi"
+    diff = {"diffs": [{"old_path": "src/a.py", "new_path": "src/a.py", "diff": "@@ -10,1 +10,1 @@\n-old\n+new\n"}]}
+    disc = [{"id": "d1", "notes": [
+        {"id": 1, "body": "x", "author": {"id": 4242, "username": "alice"}, "created_at": "2026-11-30T08:00:00Z"},
+        {"id": 2, "body": "changed this line in [version 2 of the diff](/acme/api/-/merge_requests/12/diffs?diff_id=9)",
+         "author": {"id": 7, "username": "bob"}, "created_at": "2026-11-30T09:00:00Z", "system": True}]}]
+    h, t = host({("GET", f"{base}/repository/compare"): (200, {}, diff),
+                 ("GET", f"{base}/merge_requests/12/discussions"): (200, {}, disc)})
+    [d] = h.compare("acme/api", "H1", "H2")
+    assert (d.old_path, d.diff.startswith("@@")) == ("src/a.py", True)
+    assert t.calls[0]["query"] == {"from": ["H1"], "to": ["H2"], "straight": ["true"]}
+    notes = h.list_threads(ChangeRef("gl-1", "acme/api", 12))[0].notes
+    assert [n.kind for n in notes] == ["", "line_changed"]

@@ -25,6 +25,7 @@ from mergewise.application.ports.reviewer_agent import (
     ReviewResult,
 )
 from mergewise.application.ports.store import (
+    EventRecord,
     LessonRecord,
     RunRecord,
     StoredComment,
@@ -77,6 +78,7 @@ class FakeCodeHost:
         self.posted: list[tuple] = []
         self.calls: list[str] = []
         self.searched: list[tuple[str, str]] = []
+        self.compares: dict = {}
         self._ids = 0
 
     def _check(self, name: str) -> None:
@@ -136,6 +138,10 @@ class FakeCodeHost:
     def delete_note(self, ref: ChangeRef, note_id: str, thread_id: str | None) -> None:
         self._check("delete_note")
         self.posted.append(("delete", ref, note_id))
+
+    def compare(self, repo: str, from_sha: str, to_sha: str):
+        self._check("compare")
+        return list(self.compares.get((repo, from_sha, to_sha), []))
 
     def list_threads(self, ref: ChangeRef) -> list[Thread]:
         self._check("list_threads")
@@ -353,6 +359,9 @@ class InMemoryComments:
     def note_ids(self) -> set[str]:
         return {c.note_id for c in self._rows.values() if c.note_id}
 
+    def with_outcomes(self, outcomes) -> list[StoredComment]:
+        return [c for _, c in sorted(self._rows.items()) if c.outcome in outcomes]
+
     def delete_for_review(self, review_id: int, keep_note_ids: set[str]) -> None:
         for cid, c in list(self._rows.items()):
             if c.review_id == review_id and c.note_id not in keep_note_ids:
@@ -415,6 +424,33 @@ class InMemoryLessons:
         self._rows[lesson_id] = replace(self._rows[lesson_id], undone_at=at)
 
 
+class InMemoryEvents:
+    def __init__(self):
+        self._rows: list[EventRecord] = []
+
+    def add(self, comment_id, type, at, payload) -> int:
+        eid = len(self._rows) + 1
+        self._rows.append(EventRecord(eid, comment_id, type, at, dict(payload)))
+        return eid
+
+    def for_comment(self, comment_id: int) -> list[EventRecord]:
+        return [e for e in self._rows if e.comment_id == comment_id]
+
+    def unattached(self, types) -> list[EventRecord]:
+        return [e for e in self._rows if e.comment_id is None and e.type in types]
+
+
+class InMemoryFiles:
+    def __init__(self, files: dict[str, str] | None = None):
+        self.files = dict(files or {})
+
+    def read(self, rel_path: str) -> str:
+        return self.files.get(rel_path, "")
+
+    def update(self, rel_path: str, change) -> None:
+        self.files[rel_path] = change(self.files.get(rel_path, ""))
+
+
 @dataclass
 class InMemoryStores:
     connections: InMemoryConnections = field(default_factory=InMemoryConnections)
@@ -424,6 +460,7 @@ class InMemoryStores:
     runs: InMemoryRuns = field(default_factory=InMemoryRuns)
     settings: InMemorySettings = field(default_factory=InMemorySettings)
     lessons: InMemoryLessons = field(default_factory=InMemoryLessons)
+    events: InMemoryEvents = field(default_factory=InMemoryEvents)
 
 
 

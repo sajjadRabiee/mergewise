@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime
 
 from mergewise.application.ports.store import (
+    EventRecord,
     LessonRecord,
     RunRecord,
     StoredComment,
@@ -288,6 +289,11 @@ class SqliteComments(_Base):
     def note_ids(self) -> set[str]:
         return {r[0] for r in self._all("SELECT note_id FROM comments WHERE note_id IS NOT NULL")}
 
+    def with_outcomes(self, outcomes) -> list[StoredComment]:
+        marks = ",".join("?" * len(outcomes))
+        return [self._row(r) for r in self._all(f"SELECT * FROM comments WHERE outcome IN ({marks}) ORDER BY id",
+                                                tuple(str(o) for o in outcomes))]
+
     def delete_for_review(self, review_id: int, keep_note_ids: set[str]) -> None:
         keep = sorted(keep_note_ids)
         marks = ",".join("?" * len(keep))
@@ -356,6 +362,24 @@ class SqliteLessons(_Base):
         self._run("UPDATE lessons SET undone_at = ? WHERE id = ?", (_ts(at), lesson_id))
 
 
+class SqliteEvents(_Base):
+    @staticmethod
+    def _row(r: sqlite3.Row) -> EventRecord:
+        return EventRecord(r["id"], r["comment_id"], r["type"], _dt(r["at"]), json.loads(r["payload_json"] or "{}"))
+
+    def add(self, comment_id, type, at, payload) -> int:
+        return self._run("INSERT INTO events(comment_id, type, at, payload_json) VALUES (?,?,?,?)",
+                         (comment_id, type, _ts(at), json.dumps(payload, ensure_ascii=False, sort_keys=True))).lastrowid
+
+    def for_comment(self, comment_id: int) -> list[EventRecord]:
+        return [self._row(r) for r in self._all("SELECT * FROM events WHERE comment_id = ? ORDER BY id", (comment_id,))]
+
+    def unattached(self, types) -> list[EventRecord]:
+        marks = ",".join("?" * len(types))
+        return [self._row(r) for r in self._all(
+            f"SELECT * FROM events WHERE comment_id IS NULL AND type IN ({marks}) ORDER BY id", tuple(types))]
+
+
 class SqliteStores:
     """One attribute per store port, sharing one connection and one lock (the service is threaded)."""
 
@@ -369,3 +393,4 @@ class SqliteStores:
         self.runs = SqliteRuns(conn, lock)
         self.settings = SqliteSettings(conn, lock)
         self.lessons = SqliteLessons(conn, lock)
+        self.events = SqliteEvents(conn, lock)

@@ -8,6 +8,8 @@ from mergewise.domain.change_request import ChangeRef, ChangeRequest
 # Personal access token scopes that cannot write.
 READONLY_SCOPES = frozenset({"read_api", "read_repository", "read_user"})
 
+# GitLab renders the version as a link: "changed this line in [version 2 of the diff](/…/diffs?diff_id=…)"
+LINE_CHANGED = re.compile(r"changed this line in \[?version \d+ of the diff")
 _SHORT = re.compile(r"(?<![\w/.\-])([\w.\-]+(?:/[\w.\-]+)+)!(\d+)")
 
 
@@ -90,7 +92,8 @@ def thread(d: dict) -> Thread:
     notes = tuple(
         Note(id=str(n.get("id")), author=(n.get("author") or {}).get("username") or "",
              author_id=str((n.get("author") or {}).get("id") or ""), body=n.get("body") or "",
-             created_at=parse_time(n.get("created_at")), system=bool(n.get("system")))
+             created_at=parse_time(n.get("created_at")), system=bool(n.get("system")),
+             kind="line_changed" if n.get("system") and LINE_CHANGED.search(n.get("body") or "") else "")
         for n in d.get("notes") or [])
     first = (d.get("notes") or [{}])[0]
     pos = first.get("position") or {}

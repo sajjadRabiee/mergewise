@@ -83,6 +83,10 @@ class ResultError:
 ReplyLabel = Literal["confirm", "correct", "answer", "other"]
 
 
+class ClassificationFailed(Exception):
+    """The reply could not be classified now (the agent failed); it stays unclassified and is retried later."""
+
+
 @dataclass(frozen=True)
 class ReplyContext:
     comment_body: str
