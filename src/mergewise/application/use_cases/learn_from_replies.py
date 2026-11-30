@@ -9,7 +9,7 @@ from mergewise.application.lessons import Lessons
 from mergewise.application.ports.clock import Clock
 from mergewise.application.ports.code_host import CodeHost, HostError, TokenExpired
 from mergewise.application.ports.reviewer_agent import ClassificationFailed, ReplyContext, ReviewerAgent
-from mergewise.application.ports.secrets import SecretStore
+from mergewise.application.ports.secrets import SecretStore, SecretUnavailable
 from mergewise.application.ports.store import StoredComment
 from mergewise.domain.change_request import ChangeRef
 from mergewise.domain.finding import FindingKind, Outcome
@@ -72,7 +72,11 @@ class LearnFromReplies:
             return None
         if connection_id not in views:
             connection = self.s.connections.get(connection_id)
-            token = self.secrets.get(connection_id, "read") if connection else None
+            try:
+                token = self.secrets.get(connection_id, "read") if connection else None
+            except SecretUnavailable:
+                report.connection_errors[connection_id] = "keychain"
+                return None
             if not token:
                 report.connection_errors[connection_id] = "no-read-token" if connection else "no-connection"
                 return None

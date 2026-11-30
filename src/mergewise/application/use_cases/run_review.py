@@ -17,7 +17,7 @@ from mergewise.application.ports.reviewer_agent import (
     ReviewJob,
     ReviewResult,
 )
-from mergewise.application.ports.secrets import SecretStore
+from mergewise.application.ports.secrets import SecretStore, SecretUnavailable
 from mergewise.domain.change_request import ChangeRef
 from mergewise.domain.review import Review, ReviewStatus
 
@@ -71,7 +71,11 @@ class RunReview:
         review_id = self.s.reviews.add(Review(None, "auto", ReviewStatus.RUNNING, heads, now,
                                               mine_refs=tuple(mine_refs)))
         review = self.s.reviews.get(review_id)
-        token = self.secrets.get(connection.id, "read")
+        try:
+            token = self.secrets.get(connection.id, "read")
+        except SecretUnavailable:
+            self._finish(review, ReviewStatus.FAILED, "keychain")
+            raise
         if not token:
             self._finish(review, ReviewStatus.FAILED, "no-read-token")
             raise Invalid("the connection has no read token", "no-read-token")

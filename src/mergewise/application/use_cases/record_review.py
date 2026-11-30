@@ -15,7 +15,7 @@ from dataclasses import dataclass, field, replace
 from mergewise.application.ports.clock import Clock
 from mergewise.application.ports.code_host import CodeHost, CodePosition, HostError, TokenExpired
 from mergewise.application.ports.reviewer_agent import MemberResult, ReviewResult
-from mergewise.application.ports.secrets import SecretStore
+from mergewise.application.ports.secrets import SecretStore, SecretUnavailable
 from mergewise.application.ports.store import StoredComment
 from mergewise.domain.change_request import ChangeRef
 from mergewise.domain.connection import Connection
@@ -236,6 +236,17 @@ class RecordReview:
 
     # ------------------------------------------------------------------ record
     def record(self, review_id: int, result: ReviewResult) -> RecordReport:
+        try:
+            return self._record(review_id, result)
+        except SecretUnavailable:
+            # the keyring failed: the write token may exist, so this is not a review-only connection
+            review = self.s.reviews.get(review_id)
+            if review is not None and review.status == ReviewStatus.RUNNING:
+                self._finish(review, ReviewStatus.FAILED, "keychain")  # not counted as reviewed: Retry it later
+            self.s.settings.set(PAUSED_REASON, "write-keychain")
+            return RecordReport(review_id, ReviewStatus.FAILED, error="keychain")
+
+    def _record(self, review_id: int, result: ReviewResult) -> RecordReport:
         review = self._review(review_id)
         if review.kind != "auto" or review.status != ReviewStatus.RUNNING or review.posted_at is not None:
             raise Conflict(f"review {review_id} is {review.kind}/{review.status}"

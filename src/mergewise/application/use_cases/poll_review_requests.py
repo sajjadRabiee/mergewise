@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 
 from mergewise.application.ports.clock import Clock
 from mergewise.application.ports.code_host import CodeHost, HostError, TokenExpired
-from mergewise.application.ports.secrets import SecretStore
+from mergewise.application.ports.secrets import SecretStore, SecretUnavailable
 from mergewise.domain.change_request import ChangeRef, ChangeRequest
 from mergewise.domain.connection import Connection
 from mergewise.domain.policies.due import MemberState, SetHistory, order_due, set_status
@@ -94,7 +94,11 @@ class PollReviewRequests:
         blocked: set[str] = set()
         forced_all: set[ChangeRef] = set()
         for connection in self.s.connections.list():
-            token = self.secrets.get(connection.id, "read")
+            try:
+                token = self.secrets.get(connection.id, "read")
+            except SecretUnavailable:
+                report.errors[connection.id] = "keychain"
+                continue
             if not token:
                 report.errors[connection.id] = "no-read-token"
                 continue
@@ -149,7 +153,10 @@ class PollReviewRequests:
         out = []
         for connection in self.s.connections.list():
             rows = self.s.change_requests.list_open(connection.id)
-            token = self.secrets.get(connection.id, "read")
+            try:
+                token = self.secrets.get(connection.id, "read")
+            except SecretUnavailable:
+                token = None  # the queue still shows; set links wait for the keyring
             host = self.hosts(connection, token) if token else None
             links = {t.cr.ref: host.linked_refs(t.cr) for t in rows} if host else {}
             set_of = {r: refs for refs in group_sets([t.cr for t in rows], self.ticket_key_regex, links) for r in refs}

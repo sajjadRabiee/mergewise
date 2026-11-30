@@ -103,5 +103,6 @@ def test_bad_kind_or_id_rejected():
 
 
 def test_default_backend_in_tests_is_the_fail_backend():
+    assert KeyringSecretStore().get("gl-1", "read") is None  # no keyring: absent, not an error
     with pytest.raises(SecretStoreError):
-        KeyringSecretStore().get("gl-1", "read")
+        KeyringSecretStore().put("gl-1", "read", "x")

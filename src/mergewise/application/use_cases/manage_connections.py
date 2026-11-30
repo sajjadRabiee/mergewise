@@ -9,7 +9,7 @@ from dataclasses import replace
 from mergewise.application.dto import UNSET, AddConnection, ConnectionView, TestResult, UpdateConnection
 from mergewise.application.ports.clock import Clock
 from mergewise.application.ports.code_host import CodeHost, HostError, TokenExpired, TokenInfo
-from mergewise.application.ports.secrets import SecretStore
+from mergewise.application.ports.secrets import SecretStore, SecretUnavailable
 from mergewise.application.ports.store import ConnectionRepo
 from mergewise.domain.connection import Connection, RepoScope
 
@@ -19,10 +19,17 @@ HostFactory = Callable[[Connection, str], CodeHost]
 _PENDING = "pending"  # the id a connection has while its tokens are being checked, before it gets a real one
 
 
+def _has(secrets: SecretStore, connection_id: str, kind: str) -> bool:
+    try:
+        return bool(secrets.get(connection_id, kind))
+    except SecretUnavailable:
+        return False  # the keyring is locked: shown as absent until it answers again
+
+
 def view_of(c: Connection, secrets: SecretStore) -> ConnectionView:
     return ConnectionView(
         id=c.id, host_kind=c.host_kind, base_url=c.base_url, label=c.label, account=c.account,
-        scope=c.scope.mode, repos=tuple(sorted(c.scope.repos)), has_write_token=bool(secrets.get(c.id, "write")),
+        scope=c.scope.mode, repos=tuple(sorted(c.scope.repos)), has_write_token=_has(secrets, c.id, "write"),
         read_only=c.read_only, verified=c.verified, scopes=c.scopes, created_at=c.created_at,
         last_ok_at=c.last_ok_at, last_error=c.last_error)
 
@@ -131,7 +138,10 @@ class ManageConnections:
 
     def test_connection(self, connection_id: str) -> TestResult:
         c = self._get(connection_id)
-        token = self.secrets.get(connection_id, "read")
+        try:
+            token = self.secrets.get(connection_id, "read")
+        except SecretUnavailable:
+            return TestResult(False, c.account, c.scopes, c.read_only, c.verified, "keychain")
         if not token:
             return TestResult(False, c.account, c.scopes, c.read_only, c.verified, "no-read-token")
         host = self.hosts(c, token)

@@ -26,6 +26,8 @@ class KeyringSecretStore:
         check(connection_id, kind)
         try:
             return self.backend.get_password(self.service, f"{connection_id}:{kind}")
+        except keyring.errors.NoKeyringError:
+            return None  # no keyring on this machine at all: the token is simply not here
         except Exception:  # noqa: BLE001 - backends raise anything (D-Bus, Keychain); never let it carry the value
             raise SecretStoreError(f"keyring could not read the {kind} token of {connection_id}") from None
 

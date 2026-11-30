@@ -81,7 +81,11 @@ class Service:
             try:
                 finished = app.run_review.check()
                 if finished is not None:
-                    report = app.record.record(finished.review.id, finished.result)
+                    try:
+                        report = app.record.record(finished.review.id, finished.result)
+                    except Exception as exc:
+                        self._fail_unrecorded(finished.review.id, exc)
+                        raise
                     review = app.stores.reviews.get(finished.review.id)
                     app.bus.publish("review-finished", {"review_id": report.review_id, "status": str(review.status),
                                                         "verdict": str(review.verdict) if review.verdict else None})
@@ -104,6 +108,18 @@ class Service:
                 log.error("review cycle failed: %s", error)
             app.stores.runs.finish(run, app.clock.now(), result, error)
             app.bus.publish("state-changed")
+
+    def _fail_unrecorded(self, review_id: int, exc: Exception) -> None:
+        """record raised before posting started: fail the review so the next one can run (never re-posted)."""
+        from dataclasses import replace
+
+        from mergewise.domain.review import ReviewStatus
+
+        review = self.app.stores.reviews.get(review_id)
+        if review is not None and review.status == ReviewStatus.RUNNING and review.posted_at is None:
+            self.app.stores.reviews.update(replace(review, status=ReviewStatus.FAILED,
+                                                   error=f"record-error: {type(exc).__name__}",
+                                                   finished_at=self.app.clock.now()))
 
     def learn_cycle(self) -> None:
         app = self.app

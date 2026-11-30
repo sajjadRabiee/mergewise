@@ -41,7 +41,12 @@ class Presenter:
             return f"{ref.repo}#{ref.number}"
 
     def can_write(self, connection_id: str) -> bool:
-        return bool(self.app.secrets.get(connection_id, "write"))
+        from mergewise.application.ports.secrets import SecretUnavailable
+
+        try:
+            return bool(self.app.secrets.get(connection_id, "write"))
+        except SecretUnavailable:
+            return False
 
     # -- connections
     @staticmethod

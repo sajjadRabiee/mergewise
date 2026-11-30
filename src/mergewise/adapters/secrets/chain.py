@@ -12,13 +12,19 @@ class ChainSecretStore:
         self.stores = list(stores)
 
     def get(self, connection_id: str, kind: str) -> str | None:
+        """The first store's answer; a failing store is skipped, but when one failed and none answered the token's
+        absence is unknown, so that failure is raised (a locked keyring must not read as "no token")."""
+        failure = None
         for store in self.stores:
             try:
                 value = store.get(connection_id, kind)
-            except SecretStoreError:
+            except SecretStoreError as e:
+                failure = e
                 continue
             if value:
                 return value
+        if failure is not None:
+            raise failure
         return None
 
     def put(self, connection_id: str, kind: str, value: str) -> None:
