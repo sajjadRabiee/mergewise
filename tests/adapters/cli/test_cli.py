@@ -167,8 +167,14 @@ def test_host_verbs_outside_a_review_need_a_known_connection():
 
 
 def test_the_suite_cannot_reach_a_real_service():
-    with pytest.raises(AssertionError):
+    with pytest.raises(AssertionError, match="127.0.0.1:8766"):
         ApiClient("http://127.0.0.1:8766/api/v1", "t").call("GET", "/connections")
+    import socket
+
+    with pytest.raises(AssertionError, match="example.com:443"):
+        socket.create_connection(("example.com", 443), timeout=1)
+    with pytest.raises(AssertionError):
+        socket.socket().connect(("10.0.0.1", 80))
 
 
 def test_host_threads():
@@ -230,3 +236,14 @@ def test_dev_stub_parses_port():
 def test_groups_need_a_subcommand(argv):
     with pytest.raises(SystemExit):
         cli.build_parser().parse_args(argv)
+
+
+def test_serve_port_overrides_config(monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setattr("mergewise.main.serve", lambda cfg: seen.setdefault("port", cfg.port))
+    code, _, _ = run(["serve", "--port", "18999"], env={"MERGEWISE_HOME": str(tmp_path)})
+    assert code == 0 and seen["port"] == 18999
+    seen.clear()
+    (tmp_path / "config.toml").write_text("port = 18000\n")
+    run(["serve"], env={"MERGEWISE_HOME": str(tmp_path)})
+    assert seen["port"] == 18000
