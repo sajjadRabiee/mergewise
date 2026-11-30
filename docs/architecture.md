@@ -124,6 +124,10 @@ No token is ever returned by the API, written to a log line or stored in SQLite.
   `[ui] dashboard_url` (reported as `service.dashboard_url` in `/state`, for "Open dashboard").
 - A review's reviewer process runs headless or in a Herdr terminal; `ReviewRow.session` names it so a client can
   focus it.
+- **Baseline, per connection.** A connection's first successful poll is its go-live: every change request open
+  then counts as reviewed at its current head and is not reviewed automatically (status `baseline` in the queue).
+  A new push makes it due as usual, and Review now starts it at once. A connection added later baselines on its
+  own first poll, so adding a token never starts a burst of reviews.
 - The service binds `127.0.0.1` only, checks the `Host` header, and requires the bearer token from
   `<config dir>/api-token` (mode 0600, written on first start) on every request except `GET /health`.
 - `mergewise dev-stub` serves the examples in `api/openapi.yaml`, for building clients without the service.
