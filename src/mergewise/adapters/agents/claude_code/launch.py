@@ -33,9 +33,10 @@ def main(argv=None, execve=os.execve, which=shutil.which) -> None:
     work = Path(args[0])
     spec = json.loads((work / SPEC_FILE).read_text(encoding="utf-8"))
     token_path = work / TOKEN_FILE
-    token = token_path.read_text(encoding="utf-8")
+    raw = token_path.read_text(encoding="utf-8")
     token_path.unlink()
-    env = fill(spec["env"], token)
+    secret = json.loads(raw) if raw.startswith("{") else {"token": raw, "env": {}}
+    env = {**fill(spec["env"], secret["token"]), **secret.get("env", {})}
     program = which(spec["argv"][0]) or spec["argv"][0]
     execve(program, spec["argv"], env)
 

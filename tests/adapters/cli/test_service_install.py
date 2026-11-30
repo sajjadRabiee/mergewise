@@ -9,7 +9,8 @@ from mergewise.adapters.cli import __main__ as cli
 from mergewise.adapters.cli.commands.service import launchd_plist, systemd_unit
 
 
-def test_launchd_plist_has_no_hardcoded_home(tmp_path):
+def test_launchd_plist_has_no_hardcoded_home(tmp_path, monkeypatch):
+    monkeypatch.setattr("shutil.which", lambda name: None)  # the resolved claude path is derived, not hardcoded
     cfg = config_mod.load(tmp_path)
     data = launchd_plist(cfg, home=Path("/home/someone"))
     plist = plistlib.loads(data)
@@ -53,3 +54,15 @@ def test_install_elsewhere_prints_instructions(tmp_path):
     code = cli.main(["service", "install", "--dir", str(tmp_path), "--platform", "win32"], stdout=out,
                     stderr=io.StringIO(), environ={"MERGEWISE_HOME": str(tmp_path)})
     assert code == 0 and "mergewise serve" in out.getvalue() and list(tmp_path.iterdir()) == []
+
+
+def test_units_find_claude_and_take_secrets_from_the_environment_only(tmp_path, monkeypatch):
+    monkeypatch.setattr("shutil.which", lambda name: "/opt/claude-bin/claude" if name == "claude" else None)
+    cfg = config_mod.load(tmp_path)
+    plist = plistlib.loads(launchd_plist(cfg, home=Path("/home/someone")))
+    path = plist["EnvironmentVariables"]["PATH"].split(":")
+    assert "/home/someone/.local/bin" in path and "/opt/claude-bin" in path
+    assert "ANTHROPIC_API_KEY" not in plist["EnvironmentVariables"]
+    unit = systemd_unit(cfg)
+    assert "Environment=PATH=" in unit and "%h/.local/bin" in unit and "/opt/claude-bin" in unit
+    assert "EnvironmentFile=-%h/.config/mergewise/service.env" in unit

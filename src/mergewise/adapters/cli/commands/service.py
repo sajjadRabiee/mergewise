@@ -2,6 +2,7 @@
 It writes the file and prints how to start it; it never loads or starts anything itself."""
 import os
 import plistlib
+import shutil
 import sys
 from pathlib import Path
 
@@ -14,9 +15,20 @@ def _argv() -> list[str]:
     return [sys.executable, "-m", "mergewise.adapters.cli", "serve"]
 
 
+def _path(home: str) -> str:
+    """The service must find `claude`: its own interpreter, ~/.local/bin (the native installer) and the directory
+    `claude` resolves to now."""
+    claude = shutil.which("claude")
+    dirs = [str(Path(sys.executable).parent), f"{home}/.local/bin"]
+    if claude:
+        dirs.append(str(Path(claude).resolve().parent))
+        dirs.append(str(Path(claude).parent))
+    dirs += ["/usr/local/bin", "/opt/homebrew/bin", "/usr/bin", "/bin"]
+    return os.pathsep.join(dict.fromkeys(dirs))
+
+
 def _env(cfg: config_mod.Config, home: Path) -> dict:
-    env = {"HOME": str(home), "PATH": os.pathsep.join([str(Path(sys.executable).parent), "/usr/local/bin",
-                                                       "/opt/homebrew/bin", "/usr/bin", "/bin"])}
+    env = {"HOME": str(home), "PATH": _path(str(home))}
     if cfg.home is not None:
         env["MERGEWISE_HOME"] = str(cfg.home)
     return env
@@ -33,7 +45,10 @@ def launchd_plist(cfg: config_mod.Config, home: Path | None = None) -> bytes:
 
 def systemd_unit(cfg: config_mod.Config) -> str:
     lines = ["[Unit]", "Description=mergewise review service", "After=network-online.target", "",
-             "[Service]", f"ExecStart={' '.join(_argv())}", "Restart=on-failure", "RestartSec=10"]
+             "[Service]", f"ExecStart={' '.join(_argv())}", "Restart=on-failure", "RestartSec=10",
+             f"Environment=PATH={_path('%h')}",
+             # Claude auth (ANTHROPIC_API_KEY, CLAUDE_CODE_USE_BEDROCK, ...) goes here, never in this unit
+             "EnvironmentFile=-%h/.config/mergewise/service.env"]
     if cfg.home is not None:
         lines.append(f"Environment=MERGEWISE_HOME={cfg.home}")
     lines += ["", "[Install]", "WantedBy=default.target", ""]

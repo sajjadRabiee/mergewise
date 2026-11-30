@@ -28,6 +28,13 @@ from .result import read_result
 
 CLASSIFY_TIMEOUT_S = 120
 PASSED_ENV = ("HOME", "USER", "LOGNAME", "PATH", "LANG")
+# How Claude Code authenticates and reaches the network, taken from the service environment as they are.
+CLAUDE_ENV = ("ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "CLAUDE_CODE_USE_BEDROCK",
+              "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CONFIG_DIR", "AWS_REGION", "AWS_PROFILE", "CLOUD_ML_REGION",
+              "ANTHROPIC_VERTEX_PROJECT_ID", "GOOGLE_APPLICATION_CREDENTIALS", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY",
+              "https_proxy", "http_proxy", "no_proxy")
+CLAUDE_SECRET_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
+                     "AWS_SESSION_TOKEN", "AWS_BEARER_TOKEN_BEDROCK")
 
 
 def pack_dir() -> Path:
@@ -112,8 +119,12 @@ class ClaudeCodeAgent:
                                                          self._conn(job)),
                 "--disallowedTools", *sandbox.disallowed_tools()]
 
-    def _env(self, job: ReviewJob, token: str, basic: str) -> dict:
-        env = {k: self.environ[k] for k in PASSED_ENV if k in self.environ}
+    def _claude_env(self, secrets: bool = True) -> dict:
+        names = PASSED_ENV + CLAUDE_ENV + (CLAUDE_SECRET_ENV if secrets else ())
+        return {k: self.environ[k] for k in names if k in self.environ}
+
+    def _env(self, job: ReviewJob, token: str, basic: str, secrets: bool = True) -> dict:
+        env = self._claude_env(secrets)
         bin_dir = str(Path(sys.executable).parent)
         env["PATH"] = bin_dir + (os.pathsep + env["PATH"] if env.get("PATH") else "")
         git = {
@@ -162,12 +173,14 @@ class ClaudeCodeAgent:
         (job.work_dir / "mcp.json").write_text(json.dumps({"mcpServers": {}}) + "\n")
 
     def write_launch_files(self, job: ReviewJob) -> None:
-        spec = {"argv": self.build_argv(job), "env": self._env(job, launch.TOKEN, launch.TOKEN_BASIC)}
+        """launch.json holds no secret; the read token and Claude's auth secrets go in a 0600 file read once."""
+        spec = {"argv": self.build_argv(job), "env": self._env(job, launch.TOKEN, launch.TOKEN_BASIC, secrets=False)}
         (job.work_dir / launch.SPEC_FILE).write_text(json.dumps(spec, indent=2))
         token = job.work_dir / launch.TOKEN_FILE
         fd = os.open(token, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as f:
-            f.write(job.read_token)
+            json.dump({"token": job.read_token,
+                       "env": {k: self.environ[k] for k in CLAUDE_SECRET_ENV if k in self.environ}}, f)
 
     def start(self, job: ReviewJob) -> AgentHandle:
         self._prepare(job)
@@ -243,7 +256,7 @@ class ClaudeCodeAgent:
         argv = [self.claude_bin, build_prompt(reply.comment_body, reply.reply_body), "-p", "--output-format", "json",
                 "--setting-sources", "", "--permission-mode", "dontAsk", "--tools", "", "--strict-mcp-config",
                 "--no-session-persistence"]
-        env = {k: self.environ[k] for k in PASSED_ENV if k in self.environ}
+        env = self._claude_env()
         env["MERGEWISE_REVIEWER"] = "1"
         try:
             with tempfile.TemporaryDirectory(prefix="mergewise-classify-") as neutral:  # no project settings apply

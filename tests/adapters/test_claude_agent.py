@@ -400,3 +400,35 @@ def test_review_log_is_private(tmp_path):
     a, j = agent(tmp_path, popen=Popen()), job(tmp_path)
     a.start(j)
     assert st.S_IMODE((tmp_path / "logs" / "review-7.jsonl").stat().st_mode) == 0o600
+
+
+AUTH_ENV = {"ANTHROPIC_API_KEY": "sk-ant-SECRET", "CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1",
+            "HTTPS_PROXY": "http://proxy:3128"}
+
+
+def test_claude_auth_and_proxy_vars_reach_the_review_and_classify(tmp_path):
+    seen = {}
+
+    def run(argv, **kw):
+        seen["env"] = kw["env"]
+        return _Done(0, json.dumps({"result": '{"label": "other"}'}))
+
+    a = ClaudeCodeAgent(memory_dir=tmp_path / "m", log_dir=tmp_path / "l", run=run,
+                        environ={"HOME": "/h", "PATH": "/bin", "SECRET": "x", **AUTH_ENV})
+    env = a.child_env(job(tmp_path))
+    assert all(env[k] == v for k, v in AUTH_ENV.items()) and "SECRET" not in env
+    a.classify(ReplyContext("c", FindingKind.FINDING, "r", "bob"))
+    assert seen["env"]["ANTHROPIC_API_KEY"] == "sk-ant-SECRET"
+
+
+def test_herdr_launch_spec_never_holds_auth_secrets(tmp_path):
+    a = ClaudeCodeAgent(memory_dir=tmp_path / "m", log_dir=tmp_path / "l",
+                        environ={"HOME": "/h", "PATH": "/bin", **AUTH_ENV})
+    j = job(tmp_path)
+    j.work_dir.mkdir(parents=True)
+    a.write_launch_files(j)
+    assert "sk-ant-SECRET" not in (j.work_dir / launch.SPEC_FILE).read_text()
+    seen = {}
+    launch.main([str(j.work_dir)], execve=lambda p, argv, env: seen.update(env=env), which=lambda n: n)
+    assert seen["env"]["ANTHROPIC_API_KEY"] == "sk-ant-SECRET" and seen["env"]["MERGEWISE_READ_TOKEN"] == TOKEN
+    assert not (j.work_dir / launch.TOKEN_FILE).exists()
