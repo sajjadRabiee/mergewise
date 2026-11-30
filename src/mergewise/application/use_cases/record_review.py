@@ -58,6 +58,30 @@ def has_secret(text: str, secrets) -> bool:
     return any(_high_entropy(m.group()) for m in LONG_RUN.finditer(text))
 
 
+REDACTED = "[redacted: looked like a secret]"
+
+
+def redact(text: str | None, secrets) -> str | None:
+    """Reviewer-written text is stored only when it holds nothing that looks like a secret."""
+    if text is None:
+        return None
+    return REDACTED if has_secret(text, secrets) else text
+
+
+def connection_tokens(secrets_store, connection_id: str) -> list[str]:
+    from mergewise.application.ports.secrets import SecretUnavailable
+
+    out = []
+    for kind in ("read", "write"):
+        try:
+            value = secrets_store.get(connection_id, kind)
+        except SecretUnavailable:
+            continue
+        if value:
+            out.append(value)
+    return out
+
+
 def member_has_secret(m: MemberResult, secrets) -> bool:
     texts = [m.summary or ""]
     for c in m.comments or []:
@@ -267,7 +291,8 @@ class RecordReview:
         if missing:  # a member the reviewer left out was not reviewed: never count its head as reviewed
             return self._refuse(review, f"invalid-result: missing member {', '.join(missing)}")
         if result.error:
-            return self._refuse(review, str(result.error)[:200])
+            tokens = connection_tokens(self.secrets, next(iter(review.heads)).connection_id)
+            return self._refuse(review, redact(str(result.error)[:200], tokens))
         to_post = [m for m in result.members if _has_payload(m)]
         foreign = sorted(m.ref.key for m in to_post if m.ref not in review.mine_refs)
         if foreign:
@@ -332,7 +357,9 @@ class RecordReview:
         return RecordReport(review.id, ReviewStatus.DONE, posted=log.ok)
 
     def _keep_model_notes(self, review: Review, result: ReviewResult) -> None:
-        """The reviewer's refuted candidates and verified facts, for the learn job. Untrusted text: learn quotes it."""
+        """The reviewer's refuted candidates and verified facts, for the learn job. Untrusted text: learn quotes it,
+        and an item holding anything that looks like a secret is never stored."""
+        tokens = connection_tokens(self.secrets, next(iter(review.heads)).connection_id)
         for key, etype in (("refuted", "refuted"), ("facts", "fact")):
             for item in (result.raw or {}).get(key) or []:
                 if not isinstance(item, dict) or not isinstance(item.get("ref"), str):
@@ -344,6 +371,8 @@ class RecordReview:
                 if ref not in review.heads:
                     continue
                 payload = {k: v for k, v in item.items() if isinstance(v, (str, int)) and not isinstance(v, bool)}
+                if any(isinstance(v, str) and has_secret(v, tokens) for v in payload.values()):
+                    continue
                 self.s.events.add(None, etype, self.clock.now(), {**payload, "review_id": review.id})
 
     def _store(self, review: Review, m: MemberResult, c, note, posted: bool) -> None:

@@ -469,3 +469,21 @@ def test_a_member_left_out_of_the_result_is_never_counted_as_reviewed():
     r = w.review()
     assert r.status == ReviewStatus.FAILED and r.error == f"invalid-result: missing member {B.key}"
     assert w.host.posted == [] and w.heads() == {A: None, B: None}
+
+
+SECRETISH = "glpat-abcdefghijklmnopqrstuvwxyz"
+
+
+def test_a_secret_in_the_reviewers_error_is_never_stored():
+    w = World()
+    w.record.record(w.rid, w.result(a=[comment()], error=f"401 using {SECRETISH}"))
+    assert SECRETISH not in (w.review().error or "") and "redacted" in w.review().error
+
+
+def test_secrets_in_facts_and_refuted_are_never_stored():
+    w = World()
+    raw = {"facts": [{"ref": A.key, "text": f"token {READ} found"}, {"ref": A.key, "text": "plain fact"}],
+           "refuted": [{"ref": A.key, "rule": "r", "refutation": SECRETISH}]}
+    w.record.record(w.rid, replace(w.result(a=[comment()]), raw=raw))
+    stored = str([e.payload for e in w.stores.events.unattached(("fact", "refuted"))])
+    assert READ not in stored and SECRETISH not in stored and "plain fact" in stored

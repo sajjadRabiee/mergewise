@@ -199,3 +199,14 @@ def test_the_work_dir_is_cleaned_up_after_every_ending(tmp_path):
     agent.finish(AgentHandle(rid3, "headless"))
     run.check()
     assert agent.cleaned == [rid, rid2, rid3]
+
+
+def test_a_secret_in_a_result_error_message_is_never_stored(tmp_path):
+    from mergewise.application.ports.reviewer_agent import ResultError
+
+    run, stores, agent, _ = world(tmp_path)
+    rid = run.start([A], (A,), T0)
+    agent.results[rid] = ResultError("invalid-result", "review_id is 'tok-SECRET', not 1")
+    agent.finish(AgentHandle(rid, "headless"))
+    run.check()
+    assert "tok-SECRET" not in stores.reviews.get(rid).error and "redacted" in stores.reviews.get(rid).error

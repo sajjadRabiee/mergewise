@@ -114,7 +114,10 @@ class RunReview:
         result = self.agent.result(handle)
         self.agent.cleanup(handle)  # the result is read: nothing of this review stays on disk
         if isinstance(result, ResultError):
-            self._finish(review, ReviewStatus.FAILED, f"{result.code}: {result.message}")
+            from .record_review import connection_tokens, redact
+
+            tokens = connection_tokens(self.secrets, next(iter(review.heads)).connection_id)
+            self._finish(review, ReviewStatus.FAILED, redact(f"{result.code}: {result.message}", tokens))
             return None
         outside = [m.ref for m in result.members if m.ref not in review.heads]
         if outside:
