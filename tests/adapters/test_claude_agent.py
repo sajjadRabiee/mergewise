@@ -180,7 +180,7 @@ def test_herdr_mode_starts_through_hc_with_a_token_file(tmp_path):
     hc = calls[0]
     assert "--bg" in hc and TOKEN not in json.dumps(hc) and str(j.work_dir) in hc
     token_file = j.work_dir / launch.TOKEN_FILE
-    assert token_file.read_text() == TOKEN and stat.S_IMODE(token_file.stat().st_mode) == 0o600
+    assert json.loads(token_file.read_text())["token"] == TOKEN and stat.S_IMODE(token_file.stat().st_mode) == 0o600
     spec = json.loads((j.work_dir / launch.SPEC_FILE).read_text())
     assert TOKEN not in json.dumps(spec) and spec["argv"] == a.build_argv(j)
     assert a.status(h) == "running"
