@@ -103,8 +103,10 @@ class ClaudeCodeAgent:
 
     def build_argv(self, job: ReviewJob) -> list[str]:
         # the prompt first: --allowedTools/--disallowedTools are variadic and would swallow a trailing prompt
+        # no user or project settings (their allow rules, hooks and MCP servers would reach outside the sandbox)
         return [self.claude_bin, self.build_prompt(job), "-p", "--output-format", "stream-json", "--verbose",
-                "--permission-mode", "dontAsk", "--setting-sources", "user",
+                "--permission-mode", "dontAsk", "--setting-sources", "",
+                "--strict-mcp-config", "--mcp-config", str(job.work_dir / "mcp.json"),
                 "--settings", str(job.work_dir / "settings.json"),
                 "--allowedTools", *sandbox.allowed_tools(job.work_dir, job.extensions, self.pack, self.memory_dir,
                                                          self._conn(job)),
@@ -157,6 +159,7 @@ class ClaudeCodeAgent:
             d.mkdir(parents=True, mode=0o700)
             d.chmod(0o700)
         (job.work_dir / "settings.json").write_text(json.dumps(self.build_settings(job), indent=2) + "\n")
+        (job.work_dir / "mcp.json").write_text(json.dumps({"mcpServers": {}}) + "\n")
 
     def write_launch_files(self, job: ReviewJob) -> None:
         spec = {"argv": self.build_argv(job), "env": self._env(job, launch.TOKEN, launch.TOKEN_BASIC)}
@@ -235,7 +238,7 @@ class ClaudeCodeAgent:
     # ------------------------------------------------------------------ learning
     def classify(self, reply: ReplyContext) -> Classification:
         argv = [self.claude_bin, build_prompt(reply.comment_body, reply.reply_body), "-p", "--output-format", "json",
-                "--setting-sources", "user", "--permission-mode", "dontAsk", "--tools", "", "--strict-mcp-config",
+                "--setting-sources", "", "--permission-mode", "dontAsk", "--tools", "", "--strict-mcp-config",
                 "--no-session-persistence"]
         env = {k: self.environ[k] for k in PASSED_ENV if k in self.environ}
         env["MERGEWISE_REVIEWER"] = "1"

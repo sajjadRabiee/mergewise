@@ -107,10 +107,11 @@ ticket_key_regex = "..."    # what links change requests across repos (default: 
 [ui]
 dashboard_url = "http://localhost:5173"
 
-[extensions.metrics]        # optional: a prompt fragment plus the tools, read paths and hosts it needs
-prompt_fragment = "Check the dashboards for every route the change touches."
-allowed_tools = ["mcp__metrics__query"]
-network_hosts = ["metrics.example.com"]
+[extensions.migrations]     # optional: a prompt fragment plus the Bash tools, read paths and hosts it needs
+prompt_fragment = "Run the migration linter on every changed migration."
+allowed_tools = ["Bash(migration-lint *)"]
+network_hosts = []
+# The review runs with no MCP server, no WebFetch/WebSearch and none of your Claude Code settings.
 ```
 
 ## Security model

@@ -102,11 +102,12 @@ def test_settings_network_only_connection_host(tmp_path):
 
 
 def test_extension_adds_tools_and_fragment(tmp_path):
-    ext = Extension("metrics", "Also check dashboards for the touched routes.", ["mcp__metrics__query"],
-                    ["~/metrics-cache"], ["metrics.example.com"])
+    ext = Extension("metrics", "Also check dashboards for the touched routes.",
+                    ["Bash(metrics-cli query *)", "mcp__metrics__query"], ["~/metrics-cache"], ["metrics.example.com"])
     a, j = agent(tmp_path), job(tmp_path, ext=[ext])
     argv = a.build_argv(j)
-    assert "mcp__metrics__query" in argv
+    allowed = argv[argv.index("--allowedTools") + 1:argv.index("--disallowedTools")]
+    assert "Bash(metrics-cli query *)" in allowed and "mcp__metrics__query" not in allowed
     s = a.build_settings(j)
     assert s["sandbox"]["network"]["allowedDomains"] == ["example.com", "metrics.example.com"]
     assert "~/metrics-cache" in s["sandbox"]["filesystem"]["allowRead"]
@@ -342,3 +343,28 @@ def test_cleanup_removes_the_work_and_temp_dirs(tmp_path):
     assert j.work_dir.exists()
     a.cleanup(h)
     assert not j.work_dir.exists() and not a.temp_dir(j).exists()
+
+
+def test_review_loads_no_user_settings_mcp_or_web_tools(tmp_path):
+    a, j = agent(tmp_path, popen=Popen()), job(tmp_path)
+    argv = a.build_argv(j)
+    assert argv[argv.index("--setting-sources") + 1] == ""
+    assert "--strict-mcp-config" in argv and argv[argv.index("--mcp-config") + 1] == str(j.work_dir / "mcp.json")
+    denied = argv[argv.index("--disallowedTools") + 1:]
+    assert {"WebFetch", "WebSearch", "mcp__*"} <= set(denied)
+    allowed = argv[argv.index("--allowedTools") + 1:argv.index("--disallowedTools")]
+    assert not any(t.startswith(("Bash(rtk", "mcp__", "WebFetch")) for t in allowed)
+    a.start(j)
+    assert json.loads((j.work_dir / "mcp.json").read_text()) == {"mcpServers": {}}
+
+
+def test_classify_loads_no_user_settings(tmp_path):
+    seen = {}
+
+    def run(argv, **kw):
+        seen["argv"] = argv
+        return _Done(0, json.dumps({"result": '{"label": "other"}'}))
+
+    agent(tmp_path, run=run).classify(ReplyContext("c", FindingKind.FINDING, "r", "bob"))
+    argv = seen["argv"]
+    assert argv[argv.index("--setting-sources") + 1] == "" and "--strict-mcp-config" in argv

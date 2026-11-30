@@ -2,8 +2,7 @@
 
 Containment is by capability: Bash writes only in the work dir, reaches only the code host (plus extension hosts),
 cannot read credential paths, and the session holds only the connection's read token. The tool lists are defense
-in depth on top. An optional rtk PreToolUse hook rewrites some commands to `rtk ...` before rules match, so every
-command shape is listed in both forms.
+in depth on top. Every command shape is listed once: the review loads no user settings, so no hook rewrites it.
 """
 import sys
 from pathlib import Path
@@ -31,8 +30,7 @@ SYSTEM_DENY = ["/proc"]  # Linux: other processes' environments (a service start
 READ_TOOL_DENY_PATTERNS = ["~/.claude/projects/**/*.jsonl", "~/.claude/projects/**/tool-results/**"]
 
 
-def _both(cmd: str) -> tuple[str, str]:
-    return cmd, f"rtk {cmd}"
+DENIED_TOOLS = ["AskUserQuestion", "WebFetch", "WebSearch", "mcp__*", "Agent"]
 
 
 def runtime_read_paths() -> list[str]:
@@ -54,15 +52,14 @@ def allowed_tools(work: Path, extensions, pack: Path | None = None, memory: Path
         for path in readable(work, pack, memory, connection_id):
             glob = "/**" if not path.endswith(".md") else ""
             tools += [f"{tool}(/{path}{glob})" for tool in READ_TOOLS]
-    tools += [f"Bash({form})" for cmd in ALLOWED_COMMANDS for form in _both(cmd)]
-    tools.append("Bash(rtk read *)")
-    for ext in extensions:
-        tools += [t for t in ext.allowed_tools if t not in tools]
+    tools += [f"Bash({cmd})" for cmd in ALLOWED_COMMANDS]
+    for ext in extensions:  # MCP tools stay denied: the review runs with no MCP server at all
+        tools += [t for t in ext.allowed_tools if t not in tools and not t.startswith("mcp__")]
     return tools
 
 
 def disallowed_tools() -> list[str]:
-    return ["AskUserQuestion"] + [f"Bash({form})" for cmd in DENIED_COMMANDS for form in _both(cmd)]
+    return [*DENIED_TOOLS, *(f"Bash({cmd})" for cmd in DENIED_COMMANDS)]
 
 
 def build_settings(work: Path, pack: Path, memory: Path, network_hosts: list[str], extensions,
