@@ -104,7 +104,9 @@ class Routes:
         return Response(200, {
             "service": {"paused": app.settings.paused(), "pause_reason": app.settings.pause_reason(),
                         "next_tick_at": ts(app.service.next_tick_at), "running_review_id": active.id if active else None,
-                        "dashboard_url": app.config.dashboard_url, "today": p.today(),
+                        "dashboard_url": app.config.dashboard_url or (
+                            f"http://127.0.0.1:{getattr(app, 'bound_port', None) or app.port}/"
+                            if app.config.dashboard_dir else None), "today": p.today(),
                         "settings": app.settings.as_dict()},
             "connections": [p.connection_summary(v) for v in app.connections.list_connections()],
             "queue": [p.queue_row(r, settle) for r in app.poll.queue()],

@@ -2,9 +2,11 @@
 import hmac
 import json
 import logging
+import mimetypes
 import queue
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from mergewise.application.ports.code_host import HostError, TokenExpired
 from mergewise.application.ports.secrets import SecretUnavailable
@@ -77,6 +79,8 @@ def make_server(app, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
         def _send(self, resp: Response) -> None:
             if resp.body is None:
                 data = b""
+            elif isinstance(resp.body, bytes):
+                data = resp.body
             elif resp.content_type.startswith("application/json"):
                 data = json.dumps(resp.body).encode()
             else:
@@ -90,6 +94,21 @@ def make_server(app, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
             self.end_headers()
             if data:
                 self.wfile.write(data)
+
+        def _static(self, method: str, path: str) -> None:
+            """The dashboard build at /: a file when it exists inside the build, else index.html (client routes)."""
+            root = Path(app.config.dashboard_dir).resolve() if app.config.dashboard_dir else None
+            if root is None or method != "GET":
+                return self._send(_error(404, "not_found", "no such route"))
+            target = (root / unquote(path).lstrip("/")).resolve()
+            if not target.is_relative_to(root) or not target.is_file():
+                target = root / "index.html"
+            if not target.is_file():
+                return self._send(_error(404, "not_found", "no dashboard build"))
+            ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+            if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
+                ctype += "; charset=utf-8"
+            self._send(Response(200, target.read_bytes(), ctype))
 
         def _events(self) -> None:
             q = app.bus.subscribe()
@@ -126,8 +145,8 @@ def make_server(app, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
                 origin = self.headers.get("Origin")
                 ok = origin in self._origins() if origin else False
                 return self._send(Response(204) if ok else _error(403, "origin", "origin not allowed"))
-            if not parts.path.startswith(BASE):
-                return self._send(_error(404, "not_found", "no such route"))
+            if not parts.path.startswith(BASE + "/") and parts.path != BASE:
+                return self._static(method, parts.path)
             path = parts.path[len(BASE):] or "/"
             handler, params = routes.match(method, path)
             if handler is None:
@@ -175,4 +194,5 @@ def make_server(app, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
 
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
+    app.bound_port = server.server_address[1]
     return server

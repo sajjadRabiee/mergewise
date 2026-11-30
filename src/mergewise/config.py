@@ -39,12 +39,14 @@ class Config:
     ticket_key_regex: str = DEFAULT_TICKET_KEY_REGEX
     cors_origins: tuple[str, ...] = ("http://localhost:5173",)
     dashboard_url: str | None = None  # [ui] dashboard_url: where "Open dashboard" points
+    dashboard_dir: str | None = None  # [ui] dashboard_dir: a dashboard build the service serves at /
     herdr: bool = False  # run reviews in Herdr terminals instead of headless
     extensions: tuple[Extension, ...] = ()  # [extensions.<name>]: none ship enabled
 
 
-_TOML_KEYS = {f.name for f in fields(Config)} - {"home", "config_dir", "data_dir", "dashboard_url", "extensions"}
-_UI_KEYS = {"dashboard_url"}
+_TOML_KEYS = {f.name for f in fields(Config)} - {"home", "config_dir", "data_dir", "dashboard_url", "dashboard_dir",
+                                                 "extensions"}
+_UI_KEYS = {"dashboard_url", "dashboard_dir"}
 _EXTENSION_LISTS = ("allowed_tools", "sandbox_read", "network_hosts")
 
 
