@@ -147,8 +147,8 @@ class GitLabHost:
                                  json_body={"body": body})
         return PostedNote(id=str((n or {}).get("id")), thread_id=thread_id)
 
-    def approve(self, ref: ChangeRef) -> None:
-        self.http.request("POST", f"{self._mr(ref)}/approve")
+    def approve(self, ref: ChangeRef, head_sha: str | None = None) -> None:
+        self.http.request("POST", f"{self._mr(ref)}/approve", json_body={"sha": head_sha} if head_sha else None)
 
     def delete_note(self, ref: ChangeRef, note_id: str, thread_id: str | None) -> None:
         self.http.request("DELETE", f"{self._mr(ref)}/notes/{quote(str(note_id), safe='')}")

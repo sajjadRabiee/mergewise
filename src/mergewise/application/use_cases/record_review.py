@@ -413,7 +413,11 @@ class RecordReview:
         host = self._write_host(ref)
         if host is None:
             raise Conflict("the connection has no write token", "no-write-token")
-        host.approve(ref)
+        reviewed, current = latest.heads.get(ref), host.get_change_request(ref).head_sha
+        if not reviewed or current != reviewed:
+            raise Conflict(f"the head moved since the review ({(reviewed or '?')[:8]} -> {current[:8]}); "
+                           "review it first", "head-moved")
+        host.approve(ref, head_sha=reviewed)
 
     # ------------------------------------------------------------------ undo
     def undo(self, review_id: int) -> UndoReport:

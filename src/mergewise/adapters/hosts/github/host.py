@@ -161,8 +161,9 @@ class GitHubHost:
         note = self.post_summary(ref, body)  # issue comments have no threads
         return PostedNote(note.id, thread_id, note.web_url)
 
-    def approve(self, ref: ChangeRef) -> None:
-        self.http.request("POST", f"{self._pull(ref)}/reviews", json_body={"event": "APPROVE"})
+    def approve(self, ref: ChangeRef, head_sha: str | None = None) -> None:
+        body = {"event": "APPROVE", **({"commit_id": head_sha} if head_sha else {})}
+        self.http.request("POST", f"{self._pull(ref)}/reviews", json_body=body)
 
     def delete_note(self, ref: ChangeRef, note_id: str, thread_id: str | None) -> None:
         kind, _, nid = note_id.partition(":")

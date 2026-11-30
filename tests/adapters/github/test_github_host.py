@@ -175,3 +175,9 @@ def test_find_by_branch_approve_and_refs():
     assert format_ref(PR7) == "acme/cli#7" and h.fetch_head_ref(PR7) == "refs/pull/7/head"
     assert parse_web_ref("acme/cli#7", "gh-2") == PR7
     assert parse_web_ref("https://github.com/acme/cli/pull/7", "gh-2") == PR7
+
+
+def test_approve_sends_the_commit_id():
+    h, t = host({("POST", "/repos/acme/cli/pulls/7/reviews"): (200, {}, {"id": 1})})
+    h.approve(PR7, head_sha="H1")
+    assert t.calls[-1]["body"] == {"event": "APPROVE", "commit_id": "H1"}

@@ -79,6 +79,7 @@ class FakeCodeHost:
         self.calls: list[str] = []
         self.searched: list[tuple[str, str]] = []
         self.compares: dict = {}
+        self.approved_heads: dict = {}
         self._ids = 0
 
     def _check(self, name: str) -> None:
@@ -162,9 +163,10 @@ class FakeCodeHost:
         self.posted.append(("reply", ref, thread_id, body))
         return self._note(thread_id)
 
-    def approve(self, ref: ChangeRef) -> None:
+    def approve(self, ref: ChangeRef, head_sha: str | None = None) -> None:
         self._check("approve")
         self.posted.append(("approve", ref))
+        self.approved_heads[ref] = head_sha
 
     def clone_url(self, repo: str) -> str:
         return f"{self.base_url}/{repo}.git"

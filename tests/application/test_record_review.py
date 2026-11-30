@@ -446,3 +446,17 @@ def test_post_payload_reports_a_partial_outcome_on_401():
     host = fakes.FakeCodeHost(fail={"post_summary": TokenExpired("gl-1")})
     out = post_payload(host, A, DiffRefs("B", "S", "H1"), [comment()], "Summary")
     assert out.token_expired and len(out.inline) == 1 and out.landed == 1
+
+
+def test_approve_refuses_when_the_head_moved_since_the_review():
+    w = done_world()
+    w.host.change_requests[A] = cr(A, "H9-unreviewed")
+    with pytest.raises(Conflict) as e:
+        w.record.approve(A)
+    assert e.value.code == "head-moved" and w.host.posted == []
+
+
+def test_approve_pins_the_reviewed_head_at_the_host():
+    w = done_world()
+    w.record.approve(A)
+    assert w.host.approved_heads == {A: "H1"}

@@ -221,3 +221,10 @@ def test_compare_and_line_changed_system_notes():
     assert t.calls[0]["query"] == {"from": ["H1"], "to": ["H2"], "straight": ["true"]}
     notes = h.list_threads(ChangeRef("gl-1", "acme/api", 12))[0].notes
     assert [n.kind for n in notes] == ["", "line_changed"]
+
+
+def test_approve_sends_the_head_sha():
+    base = f"{API}/projects/acme%2Fapi/merge_requests/12"
+    h, t = host({("POST", f"{base}/approve"): (201, {}, {"id": 1})})
+    h.approve(ChangeRef("gl-1", "acme/api", 12), head_sha="H1")
+    assert t.calls[-1]["body"] == {"sha": "H1"}
