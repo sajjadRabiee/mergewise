@@ -220,8 +220,10 @@ class PollReviewRequests:
     def _expand(self, connection: Connection, host: CodeHost, mine: list[ChangeRequest],
                 now: datetime) -> tuple[list[ChangeRequest], set[str]]:
         """Change requests in other repos that belong to the same sets as mine (same branch, or linked)."""
-        known = self.s.change_requests.recent_repos(connection.id, now - EXPANSION_LOOKBACK)
-        links = {c.ref: host.linked_refs(c) for c in mine}
+        # only watched repos: text in a change request must not pull an unwatched (private) repo into the review
+        allowed = connection.scope.allows
+        known = {r for r in self.s.change_requests.recent_repos(connection.id, now - EXPANSION_LOOKBACK) if allowed(r)}
+        links = {c.ref: {r for r in host.linked_refs(c) if allowed(r.repo)} for c in mine}
         for refs in links.values():
             known |= {r.repo for r in refs}
         seen = {c.ref for c in mine}
@@ -251,7 +253,8 @@ class PollReviewRequests:
                     continue
                 if o.state == "opened":
                     found[lref] = o
-        return [o for r, o in found.items() if r not in seen and o.ref.connection_id == connection.id], failed
+        return [o for r, o in found.items() if r not in seen and o.ref.connection_id == connection.id
+                and allowed(o.ref.repo)], failed
 
     def _baseline(self, connection_id: str) -> None:
         """Go-live for this connection: everything open now counts as reviewed at its current head."""
@@ -265,7 +268,7 @@ class PollReviewRequests:
 
     # ------------------------------------------------------------------ what is due
     def _due(self, connection: Connection, host: CodeHost, now: datetime, failed: set[str]):
-        rows = self.s.change_requests.list_open(connection.id)
+        rows = [t for t in self.s.change_requests.list_open(connection.id) if connection.scope.allows(t.cr.ref.repo)]
         links = {t.cr.ref: host.linked_refs(t.cr) for t in rows}
         groups = group_sets([t.cr for t in rows], self.ticket_key_regex, links)
         forced = self._refetch_forced(connection, host, now)

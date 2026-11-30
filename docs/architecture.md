@@ -119,8 +119,8 @@ token the host reports as able to write is refused.
 
 - GitLab personal access tokens report their scopes: read-only means only `read_api`, `read_repository`,
   `read_user` (verified).
-- GitHub classic tokens report their scopes (`X-OAuth-Scopes`), so they are verified too: read-only unless a scope is
-  `repo`, `public_repo`, or starts with `write:`, `admin:` or `delete`. A writable classic read token is refused
+- GitHub classic tokens report their scopes (`X-OAuth-Scopes`), so they are verified too: read-only only when every scope
+  is `read:*` or `user:email`; any other scope counts as able to write. A writable classic read token is refused
   with "This classic token can write (scope X). Use a fine-grained token with Contents: read and Pull requests: read
   as the read token." A classic token is fine as the write token.
 - GitHub fine-grained tokens do not report their permissions: they are accepted as `verified: false` (the dashboard

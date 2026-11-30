@@ -528,3 +528,13 @@ def test_removed_before_review_is_dropped():
     w.host.review_requests = []  # the author removed me before I reviewed: in neither search
     w.tick(advance=SETTLE)
     assert w.tracked(A).cr.state == "closed" and w.start.calls == []
+
+
+def test_expansion_never_leaves_the_connections_repo_scope():
+    w = live(cr(A, branch="x"), links={A: {B}}, change_requests={B: cr(B, mine=False)},
+             branches={("acme/web", "x"): [cr(B, branch="x", mine=False)]})
+    w.stores.connections.save(replace(w.stores.connections.get("gl-1"), scope=RepoScope("selected", frozenset({"acme/api"}))))
+    w.stores.change_requests.upsert(cr(B, mine=False), T0)  # acme/web was seen before
+    report = settled(w)
+    assert report.started == set_key([A])  # B (an unwatched repo) is not pulled in
+    assert ("acme/web", "x") not in w.host.searched and "get_change_request" not in w.host.calls

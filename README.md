@@ -64,7 +64,7 @@ mergewise connections add --host github --base-url https://github.com --label Gi
 
 - Read token: a fine-grained token with **Contents: read** and **Pull requests: read**. GitHub does not report a
   fine-grained token's permissions, so the dashboard shows it as "read-only not verified". A classic token is
-  accepted as the read token only if no scope can write (no `repo`, `public_repo`, `write:*`, `admin:*`, `delete*`).
+  accepted as the read token only if every scope only reads (`read:*`, `user:email`).
 - Write token: **Pull requests: write** (fine-grained), or a classic token.
 
 Without a write token a connection reviews and keeps the findings but posts nothing.
