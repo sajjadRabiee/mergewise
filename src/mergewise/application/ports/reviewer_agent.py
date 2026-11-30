@@ -31,6 +31,7 @@ class ReviewJob:
     mine_refs: tuple[ChangeRef, ...] = ()  # members I review (posting targets); the rest are read-only context
     base_url: str = ""
     demoted_rules: tuple[str, ...] = ()
+    read_token: str = field(default="", repr=False)  # handed to the reviewer only through env[read_token_env]
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,7 @@ class AgentHandle:
     kind: Literal["herdr", "headless"]
     terminal: str | None = None
     pid: int | None = None
+    work_dir: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,7 @@ class ReviewResult:
     verdict: Verdict | None
     members: list[MemberResult]
     error: str | None = None  # the agent stopped early (sha-mismatch, fetch failure, 401, ...)
+    raw: dict = field(default_factory=dict, repr=False, compare=False)  # the whole result file, for learning
 
 
 @dataclass(frozen=True)
@@ -101,5 +104,9 @@ class ReviewerAgent(Protocol):
     def status(self, handle: AgentHandle) -> Literal["running", "exited"]: ...
 
     def result(self, handle: AgentHandle) -> ReviewResult | ResultError: ...
+
+    def stop(self, handle: AgentHandle) -> None:
+        """End a review that ran too long (the reaper)."""
+        ...
 
     def classify(self, reply: ReplyContext) -> Classification: ...

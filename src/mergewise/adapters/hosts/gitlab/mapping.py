@@ -97,3 +97,10 @@ def thread(d: dict) -> Thread:
     path = pos.get("new_path") or pos.get("old_path")
     line = pos.get("new_line") or pos.get("old_line")
     return Thread(id=str(d.get("id")), notes=notes, path=path, line=line)
+
+
+def network_hosts(base_url: str) -> list[str]:
+    """Hosts a sandboxed reviewer must reach: the GitLab instance (API and git share it)."""
+    from urllib.parse import urlsplit
+
+    return [urlsplit(base_url).hostname or ""]

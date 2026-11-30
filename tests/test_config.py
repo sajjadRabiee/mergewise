@@ -76,3 +76,29 @@ def test_unknown_key_is_an_error(tmp_path):
     else:
         raise AssertionError("unknown key accepted")
 
+
+
+def test_no_extensions_by_default(tmp_path):
+    assert config.load(tmp_path).extensions == ()
+
+
+def test_extensions_from_config_toml(tmp_path):
+    (tmp_path / "config.toml").write_text(
+        '[extensions.metrics]\nprompt_fragment = "Check dashboards."\nallowed_tools = ["mcp__metrics__query"]\n'
+        'network_hosts = ["metrics.example.com"]\n\n[extensions.notes]\nprompt_fragment = "Read the notes."\n')
+    exts = config.load(tmp_path).extensions
+    assert [e.name for e in exts] == ["metrics", "notes"]
+    m = exts[0]
+    assert m.prompt_fragment == "Check dashboards." and m.allowed_tools == ["mcp__metrics__query"]
+    assert m.network_hosts == ["metrics.example.com"] and m.sandbox_read == []
+
+
+def test_bad_extension_is_an_error(tmp_path):
+    for bad in ('[extensions.x]\nallowed_tools = ["a"]\n', '[extensions.x]\nprompt_fragment = "p"\nshell = "rm"\n',
+                '[extensions.x]\nprompt_fragment = "p"\nnetwork_hosts = "one"\n'):
+        (tmp_path / "config.toml").write_text(bad)
+        try:
+            config.load(tmp_path)
+        except config.ConfigError:
+            continue
+        raise AssertionError(f"accepted {bad!r}")

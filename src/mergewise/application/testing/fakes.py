@@ -167,11 +167,19 @@ class FakeAgent:
         self.classify_fn = classify_fn or (lambda r: Classification("other"))
         self.started: list[ReviewJob] = []
         self.classified: list[ReplyContext] = []
+        self.stopped: list[int] = []
+        self.fail_start: Exception | None = None
         self._exited: set[int] = set()
 
     def start(self, job: ReviewJob) -> AgentHandle:
+        if self.fail_start is not None:
+            raise self.fail_start
         self.started.append(job)
-        return AgentHandle(job.review_id, "headless", pid=40000 + job.review_id)
+        return AgentHandle(job.review_id, "headless", pid=40000 + job.review_id, work_dir=job.work_dir)
+
+    def stop(self, handle: AgentHandle) -> None:
+        self.stopped.append(handle.review_id)
+        self._exited.add(handle.review_id)
 
     def finish(self, handle: AgentHandle) -> None:
         self._exited.add(handle.review_id)
@@ -180,7 +188,7 @@ class FakeAgent:
         return "exited" if handle.review_id in self._exited else "running"
 
     def result(self, handle: AgentHandle) -> ReviewResult | ResultError:
-        return self.results.get(handle.review_id, ResultError("no-result", "no result.json"))
+        return self.results.get(handle.review_id, ResultError("invalid-result", "no result.json"))
 
     def classify(self, reply: ReplyContext) -> Classification:
         self.classified.append(reply)

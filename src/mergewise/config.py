@@ -12,6 +12,8 @@ from pathlib import Path
 
 import platformdirs
 
+from mergewise.application.ports.reviewer_agent import Extension
+
 APP = "mergewise"
 # A ticket key in a branch name or title (`ABC-123`) links change requests across repos into one review set.
 # Tech tokens that look like keys (UTF-8, SHA-256, ISO-8601, HTTP-2, ...) are not tickets.
@@ -37,13 +39,37 @@ class Config:
     ticket_key_regex: str = DEFAULT_TICKET_KEY_REGEX
     cors_origins: tuple[str, ...] = ("http://localhost:5173",)
     dashboard_url: str | None = None  # [ui] dashboard_url: where "Open dashboard" points
+    extensions: tuple[Extension, ...] = ()  # [extensions.<name>]: none ship enabled
     # Legacy single-host settings (removed with the legacy package).
     host: str | None = None
     user_id: int | None = None
 
 
-_TOML_KEYS = {f.name for f in fields(Config)} - {"home", "config_dir", "data_dir", "dashboard_url"}
+_TOML_KEYS = {f.name for f in fields(Config)} - {"home", "config_dir", "data_dir", "dashboard_url", "extensions"}
 _UI_KEYS = {"dashboard_url"}
+_EXTENSION_LISTS = ("allowed_tools", "sandbox_read", "network_hosts")
+
+
+def _extensions(path: Path, table) -> tuple[Extension, ...]:
+    """`[extensions.<name>]`: a prompt fragment plus the tools, read paths and hosts it needs."""
+    if not isinstance(table, dict):
+        raise ConfigError(f"{path}: [extensions] must be a table of tables")
+    out = []
+    for name, ext in sorted(table.items()):
+        where = f"{path}: [extensions.{name}]"
+        if not isinstance(ext, dict) or not isinstance(ext.get("prompt_fragment"), str):
+            raise ConfigError(f"{where} needs prompt_fragment")
+        unknown = sorted(set(ext) - {"prompt_fragment", *_EXTENSION_LISTS})
+        if unknown:
+            raise ConfigError(f"{where}: unknown keys {unknown}")
+        lists = {}
+        for key in _EXTENSION_LISTS:
+            value = ext.get(key, [])
+            if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+                raise ConfigError(f"{where}: {key} must be a list of strings")
+            lists[key] = list(value)
+        out.append(Extension(name, ext["prompt_fragment"], **lists))
+    return tuple(out)
 
 
 def _dirs(home: Path | None) -> tuple[Path, Path]:
@@ -67,10 +93,12 @@ def load(home: Path | None = None) -> Config:
         with path.open("rb") as f:
             values = tomllib.load(f)
     ui = values.pop("ui", {})
+    extensions = _extensions(path, values.pop("extensions", {}))
     unknown = sorted(set(values) - _TOML_KEYS) + [f"ui.{k}" for k in sorted(set(ui) - _UI_KEYS)]
     if unknown:
         raise ConfigError(f"{path}: unknown keys {unknown}")
     values.update(ui)
+    values["extensions"] = extensions
     if "cors_origins" in values:
         values["cors_origins"] = tuple(values["cors_origins"])
     return Config(home=home, config_dir=config_dir, data_dir=data_dir, **values)
