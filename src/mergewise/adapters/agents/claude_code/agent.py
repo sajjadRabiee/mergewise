@@ -76,9 +76,13 @@ class ClaudeCodeAgent:
     def _network_hosts(self, job: ReviewJob) -> list[str]:
         return registry.network_hosts(job.host_kind, job.base_url)
 
+    @staticmethod
+    def _conn(job: ReviewJob) -> str:
+        return job.refs[0].connection_id if job.refs else ""
+
     def build_settings(self, job: ReviewJob) -> dict:
         return sandbox.build_settings(job.work_dir, self.pack, self.memory_dir, self._network_hosts(job),
-                                      job.extensions)
+                                      job.extensions, self._conn(job))
 
     def build_prompt(self, job: ReviewJob) -> str:
         rows = "\n".join(f"- `{r.key}` ({registry.display_ref(r, job.host_kind)})" for r in job.refs)
@@ -94,7 +98,7 @@ class ClaudeCodeAgent:
             review_id=job.review_id, pack=self.pack, members_table=rows,
             mine=", ".join(f"`{r.key}`" for r in mine) or "none",
             readonly=", ".join(f"`{r.key}`" for r in readonly) or "none",
-            work=job.work_dir, memory=self.memory_dir,
+            work=job.work_dir, memory=self.memory_dir, connection=self._conn(job),
             demoted=", ".join(job.demoted_rules) or "none", extensions=fragments).strip()
 
     def build_argv(self, job: ReviewJob) -> list[str]:
@@ -102,7 +106,8 @@ class ClaudeCodeAgent:
         return [self.claude_bin, self.build_prompt(job), "-p", "--output-format", "stream-json", "--verbose",
                 "--permission-mode", "dontAsk", "--setting-sources", "user",
                 "--settings", str(job.work_dir / "settings.json"),
-                "--allowedTools", *sandbox.allowed_tools(job.work_dir, job.extensions),
+                "--allowedTools", *sandbox.allowed_tools(job.work_dir, job.extensions, self.pack, self.memory_dir,
+                                                         self._conn(job)),
                 "--disallowedTools", *sandbox.disallowed_tools()]
 
     def _env(self, job: ReviewJob, token: str, basic: str) -> dict:
@@ -203,6 +208,13 @@ class ClaudeCodeAgent:
         if proc is not None:
             return "running" if proc.poll() is None else "exited"
         return "running" if self._ours(handle) else "exited"
+
+    def cleanup(self, handle: AgentHandle) -> None:
+        """Remove the review's work and temp dirs once it ended: no later review ever sees its clones."""
+        if handle.work_dir is not None:
+            shutil.rmtree(handle.work_dir, ignore_errors=True)
+            base = Path("/tmp") if os.name == "posix" else Path(tempfile.gettempdir())
+            shutil.rmtree(base / f"mw{handle.review_id}", ignore_errors=True)
 
     def stop(self, handle: AgentHandle) -> None:
         if handle.kind == "herdr" and handle.terminal:

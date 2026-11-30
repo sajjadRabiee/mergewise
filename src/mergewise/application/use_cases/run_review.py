@@ -108,9 +108,11 @@ class RunReview:
             started = review.started_at or self.clock.now()
             if (self.clock.now() - started).total_seconds() > self.review_timeout_s():
                 self.agent.stop(handle)
+                self.agent.cleanup(handle)
                 self._finish(review, ReviewStatus.STALLED, "timeout")
             return None
         result = self.agent.result(handle)
+        self.agent.cleanup(handle)  # the result is read: nothing of this review stays on disk
         if isinstance(result, ResultError):
             self._finish(review, ReviewStatus.FAILED, f"{result.code}: {result.message}")
             return None

@@ -14,7 +14,8 @@ ALLOWED_COMMANDS = [
     "mergewise host fetch *", "mergewise host threads *", "mergewise host clone *",
     "git *", "jq *", "sed -n *", "ls *", "grep *", "cat *", "head *", "tail *", "wc *",
 ]
-STATIC_TOOLS = ["Read", "Grep", "Glob", "Agent", "TodoWrite"]
+READ_TOOLS = ("Read", "Grep", "Glob")
+STATIC_TOOLS = ["TodoWrite"]
 DENIED_COMMANDS = [
     "mergewise host post*", "mergewise *approve*", "mergewise serve*", "mergewise connections*",
     "git push*", "git * push*", "curl *", "wget *",
@@ -24,7 +25,9 @@ SECRET_PATHS = [
     "~/.ssh", "~/.gnupg", "~/.netrc", "~/.git-credentials", "~/.config", "~/.claude.json", "~/.claude/secrets",
     "~/Library/Keychains", "~/.local/share/keyrings", "~/.aws", "~/.kube", "~/.docker", "~/.npmrc", "~/.pypirc",
     "~/.gitconfig", "~/.zshrc", "~/.zprofile", "~/.bashrc", "~/.profile", "~/.zsh_history", "~/.bash_history",
+    "~/.claude/.credentials.json",
 ]
+SYSTEM_DENY = ["/proc"]  # Linux: other processes' environments (a service started with env tokens)
 READ_TOOL_DENY_PATTERNS = ["~/.claude/projects/**/*.jsonl", "~/.claude/projects/**/tool-results/**"]
 
 
@@ -38,8 +41,19 @@ def runtime_read_paths() -> list[str]:
     return sorted(paths)
 
 
-def allowed_tools(work: Path, extensions) -> list[str]:
+def readable(work: Path, pack: Path, memory: Path, connection_id: str) -> list[str]:
+    """The only paths the review may read: its own work dir, the pack, and this connection's memory files."""
+    return [str(work), str(pack), str(memory / "profile.md"), str(memory / "lessons" / "_general.md"),
+            str(memory / "lessons" / connection_id)]
+
+
+def allowed_tools(work: Path, extensions, pack: Path | None = None, memory: Path | None = None,
+                  connection_id: str = "") -> list[str]:
     tools = [*STATIC_TOOLS, f"Edit(/{work}/**)"]
+    if pack is not None and memory is not None:
+        for path in readable(work, pack, memory, connection_id):
+            glob = "/**" if not path.endswith(".md") else ""
+            tools += [f"{tool}(/{path}{glob})" for tool in READ_TOOLS]
     tools += [f"Bash({form})" for cmd in ALLOWED_COMMANDS for form in _both(cmd)]
     tools.append("Bash(rtk read *)")
     for ext in extensions:
@@ -51,8 +65,9 @@ def disallowed_tools() -> list[str]:
     return ["AskUserQuestion"] + [f"Bash({form})" for cmd in DENIED_COMMANDS for form in _both(cmd)]
 
 
-def build_settings(work: Path, pack: Path, memory: Path, network_hosts: list[str], extensions) -> dict:
-    allow_read = [str(pack), str(memory), *runtime_read_paths(), "~/.local/bin/rtk", "~/.claude/settings.json"]
+def build_settings(work: Path, pack: Path, memory: Path, network_hosts: list[str], extensions,
+                   connection_id: str = "") -> dict:
+    allow_read = [*readable(work, pack, memory, connection_id), *runtime_read_paths()]
     hosts = list(dict.fromkeys(h for h in network_hosts if h))
     for ext in extensions:
         allow_read += [p for p in ext.sandbox_read if p not in allow_read]
@@ -67,7 +82,7 @@ def build_settings(work: Path, pack: Path, memory: Path, network_hosts: list[str
             "filesystem": {
                 "allowWrite": [str(work)],
                 "denyWrite": [str(work / "settings.json"), str(pack), str(memory)],
-                "denyRead": ["~/", *SECRET_PATHS],
+                "denyRead": ["~/", *SECRET_PATHS, *SYSTEM_DENY],
                 "allowRead": allow_read,
             },
             # trustd: TLS verification of Go and native tools on macOS goes through it
@@ -75,9 +90,10 @@ def build_settings(work: Path, pack: Path, memory: Path, network_hosts: list[str
                         "allowMachLookup": ["com.apple.trustd.agent", "com.apple.trustd"]},
         },
         "permissions": {
-            "additionalDirectories": [str(pack), str(memory)],
+            "additionalDirectories": [str(pack), str(memory / "lessons" / connection_id)],
             "deny": [rule for p in SECRET_PATHS for rule in (f"Read({p})", f"Read({p}/**)")]
             + [f"Read({p})" for p in READ_TOOL_DENY_PATTERNS]
+            + [f"Read(/{p}/**)" for p in SYSTEM_DENY]
             + [f"Edit(/{work}/settings.json)", f"Edit(/{pack}/**)", f"Edit(/{memory}/**)"],
         },
     }

@@ -183,6 +183,7 @@ class FakeAgent:
         self.started: list[ReviewJob] = []
         self.classified: list[ReplyContext] = []
         self.stopped: list[int] = []
+        self.cleaned: list[int] = []
         self.fail_start: Exception | None = None
         self._exited: set[int] = set()
 
@@ -191,6 +192,9 @@ class FakeAgent:
             raise self.fail_start
         self.started.append(job)
         return AgentHandle(job.review_id, "headless", pid=40000 + job.review_id, work_dir=job.work_dir)
+
+    def cleanup(self, handle: AgentHandle) -> None:
+        self.cleaned.append(handle.review_id)
 
     def stop(self, handle: AgentHandle) -> None:
         self.stopped.append(handle.review_id)

@@ -98,7 +98,7 @@ def test_settings_network_only_connection_host(tmp_path):
     w = str(tmp_path / "work" / "7")
     assert fs["allowWrite"] == [w] and "~/" in fs["denyRead"] and "~/.ssh" in fs["denyRead"]
     assert str(pack_dir()) in fs["allowRead"] and str(pack_dir()) in fs["denyWrite"]
-    assert str(tmp_path / "memory") in fs["allowRead"]
+    assert str(tmp_path / "memory" / "lessons" / "gl-1") in fs["allowRead"] and str(tmp_path / "memory") not in fs["allowRead"]
 
 
 def test_extension_adds_tools_and_fragment(tmp_path):
@@ -317,3 +317,28 @@ def test_prompt_names_the_re_review_base(tmp_path):
     assert "Re-review" in p and "H0abc" in p and A.key in p
     assert "Re-review" not in a.build_prompt(job(tmp_path))
     assert "## Re-review" in (pack_dir() / "AUTO.md").read_text()
+
+
+def test_read_tools_are_an_allow_list_of_own_paths(tmp_path):
+    a, j = agent(tmp_path), job(tmp_path)
+    argv = a.build_argv(j)
+    allowed = argv[argv.index("--allowedTools") + 1:argv.index("--disallowedTools")]
+    assert not {"Read", "Grep", "Glob", "Agent"} & set(allowed)
+    w, pack, mem = j.work_dir, pack_dir(), tmp_path / "memory"
+    for tool in ("Read", "Grep", "Glob"):
+        assert f"{tool}(/{w}/**)" in allowed and f"{tool}(/{pack}/**)" in allowed
+        assert f"{tool}(/{mem}/lessons/gl-1/**)" in allowed and f"{tool}(/{mem}/profile.md)" in allowed
+        assert not any(t.startswith(f"{tool}(/{mem}/**") for t in allowed)  # never another connection's lessons
+    fs = a.build_settings(j)["sandbox"]["filesystem"]
+    assert str(w) in fs["allowRead"] and "/proc" in fs["denyRead"] and "~/.claude/.credentials.json" in fs["denyRead"]
+    assert str(mem) not in fs["allowRead"] and str(mem / "lessons" / "gl-1") in fs["allowRead"]
+    deny = a.build_settings(j)["permissions"]["deny"]
+    assert "Read(//proc/**)" in deny and "Read(~/.claude/.credentials.json)" in deny
+
+
+def test_cleanup_removes_the_work_and_temp_dirs(tmp_path):
+    a, j = agent(tmp_path, popen=Popen()), job(tmp_path)
+    h = a.start(j)
+    assert j.work_dir.exists()
+    a.cleanup(h)
+    assert not j.work_dir.exists() and not a.temp_dir(j).exists()

@@ -177,3 +177,25 @@ def test_a_review_stuck_after_posting_started_is_failed_after_a_grace_period(tmp
     r = stores.reviews.get(rid)
     assert r.status == ReviewStatus.FAILED and r.error.startswith("post-interrupted") and stores.reviews.active() is None
     assert not r.nothing_landed  # unknown what landed: never retried automatically
+
+
+def test_the_work_dir_is_cleaned_up_after_every_ending(tmp_path):
+    from mergewise.application.ports.reviewer_agent import ResultError
+
+    run, stores, agent, clock = world(tmp_path, timeout=600)
+    rid = run.start([A], (A,), T0)
+    agent.results[rid] = ReviewResult(rid, Verdict.NONE, [MemberResult(A, [], "")])
+    agent.finish(AgentHandle(rid, "headless"))
+    run.check()
+    assert agent.cleaned == [rid]
+    stores.reviews.update(replace(stores.reviews.get(rid), status=ReviewStatus.DONE))
+    rid2 = run.start([A], (A,), T0)
+    clock.advance(seconds=601)
+    run.check()  # timeout
+    rid3 = None
+    stores.reviews.update(replace(stores.reviews.get(rid2), status=ReviewStatus.STALLED))
+    rid3 = run.start([A], (A,), clock.now())
+    agent.results[rid3] = ResultError("invalid-result", "x")
+    agent.finish(AgentHandle(rid3, "headless"))
+    run.check()
+    assert agent.cleaned == [rid, rid2, rid3]
