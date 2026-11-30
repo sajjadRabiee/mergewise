@@ -66,6 +66,8 @@ def connections_add(ctx, args) -> int:
             "repos": list(args.repo or []), "read_token": read}
     if write:
         body["write_token"] = write
+    if getattr(args, "id", None):
+        body["id"] = args.id
     conn = ctx.client.call("POST", "/connections", body)
     return _out(ctx, conn, lambda c: ctx.stdout.write(
         f"added {c['id']} ({c.get('label')}); write token: {'yes' if c.get('has_write_token') else 'no'}\n"))

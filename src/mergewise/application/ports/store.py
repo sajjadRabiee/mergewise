@@ -93,7 +93,9 @@ class EventRepo(Protocol):
 
 @runtime_checkable
 class ConnectionRepo(Protocol):
-    def next_id(self, host_kind: HostKind) -> str: ...
+    def next_id(self, host_kind: HostKind) -> str:
+        """The id the next added connection gets. Only add() reserves it: a failed add never uses one up."""
+        ...
 
     def add(self, connection: Connection) -> None: ...
 

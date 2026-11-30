@@ -154,7 +154,8 @@ class Routes:
                 not all(isinstance(r, str) for r in repos):
             raise Invalid("scope must be all or selected, and repos a list of strings")
         cmd = AddConnection(kind, _str(body, "base_url"), _str(body, "label"), _str(body, "read_token"),
-                            _str(body, "write_token", required=False), scope, tuple(repos))
+                            _str(body, "write_token", required=False), scope, tuple(repos),
+                            _str(body, "id", required=False))
         view = self.app.connections.add_connection(cmd)
         self.app.bus.publish("state-changed")
         return Response(201, self.p.connection(view))

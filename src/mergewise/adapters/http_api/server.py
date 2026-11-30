@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from mergewise.application.ports.code_host import HostError, TokenExpired
+from mergewise.application.ports.secrets import SecretUnavailable
 from mergewise.application.use_cases.errors import Busy, Conflict, ConnectionRefused, Invalid, NotFound, UseCaseError
 
 from .routes import Request, Response, Routes
@@ -28,6 +29,8 @@ def error_response(exc: Exception) -> Response:
     if isinstance(exc, (Invalid, ConnectionRefused, ValueError)):
         code = exc.code if isinstance(exc, UseCaseError) else "invalid"
         return _error(422, code, str(exc))
+    if isinstance(exc, SecretUnavailable):
+        return _error(422, "keyring-unavailable", "the keyring could not be read; unlock it or use env tokens")
     if isinstance(exc, TokenExpired):
         return _error(502, "token-expired", "the host rejected the token")
     if isinstance(exc, HostError):

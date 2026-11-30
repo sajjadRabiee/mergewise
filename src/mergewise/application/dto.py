@@ -19,6 +19,7 @@ class AddConnection:
     write_token: str | None = field(default=None, repr=False)
     scope: ScopeMode = "selected"
     repos: tuple[str, ...] = ()
+    id: str | None = None  # chosen up front (e.g. to name MERGEWISE_TOKEN_<ID>_* first); else the next free id
 
 
 @dataclass(frozen=True)

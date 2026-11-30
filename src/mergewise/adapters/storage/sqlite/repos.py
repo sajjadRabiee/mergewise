@@ -67,12 +67,17 @@ class SqliteConnections(_Base):
     _SEQ = "seq:connections"
 
     def next_id(self, host_kind: HostKind) -> str:
-        with self._tx():
-            row = self.db.execute("SELECT value FROM state WHERE key = ?", (self._SEQ,)).fetchone()
-            n = int(row["value"]) + 1 if row else 1
-            self.db.execute("INSERT INTO state(key, value) VALUES (?, ?) "
-                            "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (self._SEQ, str(n)))
-        return f"{'gl' if host_kind == 'gitlab' else 'gh'}-{n}"
+        row = self._one("SELECT value FROM state WHERE key = ?", (self._SEQ,))
+        return f"{'gl' if host_kind == 'gitlab' else 'gh'}-{(int(row['value']) if row else 0) + 1}"
+
+    def _reserve(self, connection_id: str) -> None:
+        """Ids are never reused: the counter only grows, past every numbered id ever added."""
+        n = connection_id.rsplit("-", 1)[-1]
+        if not n.isdigit():
+            return
+        self.db.execute("INSERT INTO state(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET "
+                        "value = CAST(MAX(CAST(state.value AS INTEGER), CAST(excluded.value AS INTEGER)) AS TEXT)",
+                        (self._SEQ, n))
 
     @staticmethod
     def _args(c: Connection) -> tuple:
@@ -82,9 +87,11 @@ class SqliteConnections(_Base):
 
     def add(self, connection: Connection) -> None:
         try:
-            self._run("INSERT INTO connections(host_kind, base_url, label, account, scope_mode, scope_repos_json, "
-                      "read_only, verified, scopes_json, created_at, last_ok_at, last_error, id) "
-                      "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", self._args(connection))
+            with self._tx():
+                self.db.execute("INSERT INTO connections(host_kind, base_url, label, account, scope_mode, "
+                                "scope_repos_json, read_only, verified, scopes_json, created_at, last_ok_at, "
+                                "last_error, id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", self._args(connection))
+                self._reserve(connection.id)
         except sqlite3.IntegrityError as e:
             raise ValueError(f"connection {connection.id} exists") from e
 

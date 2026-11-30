@@ -41,8 +41,10 @@ Config lives in `~/.config/mergewise` (or `$XDG_CONFIG_HOME/mergewise`), data in
 ## Add a connection
 
 Tokens are read from a hidden prompt (or stdin with `--token-stdin`, one per line), never from the command line.
-They are stored in the OS keyring; on a machine without one, set `MERGEWISE_TOKEN_<CONNECTION_ID>_READ` and
-`..._WRITE` in the service's environment.
+They are stored in the OS keyring. On a machine without a usable keyring (headless Linux, SSH, containers), the add
+answers `keyring-unavailable` and names the variables to set, for example `MERGEWISE_TOKEN_GL_1_READ` and
+`MERGEWISE_TOKEN_GL_1_WRITE`: set them in the service's environment, restart it, and run the same add again (pick the
+id up front with `--id work` if you like; a failed add never uses an id up).
 
 **GitLab** (gitlab.com or self-hosted, with a path prefix if any):
 

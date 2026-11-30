@@ -1,13 +1,15 @@
 """Read-only tokens from the environment: MERGEWISE_TOKEN_<CONNECTION_ID>_<READ|WRITE> (id upper-cased, - → _)."""
 import os
 
+from mergewise.application.ports.secrets import token_env_name
+
 from ._names import check
 from .errors import SecretStoreError
 
 
 def env_name(connection_id: str, kind: str) -> str:
     check(connection_id, kind)
-    return f"MERGEWISE_TOKEN_{connection_id.upper().replace('-', '_')}_{kind.upper()}"
+    return token_env_name(connection_id, kind)
 
 
 class EnvSecretStore:

@@ -49,6 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     conns = sub.add_parser("connections", help="manage connections (accounts on code hosts)")
     csub = conns.add_subparsers(dest="action", required=True)
     add = csub.add_parser("add", help="add a connection; tokens are read from stdin or a hidden prompt")
+    add.add_argument("--id", help="choose the connection id (to set MERGEWISE_TOKEN_<ID>_* before adding)")
     add.add_argument("--host", choices=("gitlab", "github"), required=True)
     add.add_argument("--base-url", required=True)
     add.add_argument("--label", required=True)

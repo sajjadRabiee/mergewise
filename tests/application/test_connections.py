@@ -183,3 +183,51 @@ def test_list_repos_unknown_connection():
     w = world()
     with pytest.raises(NotFound):
         w.watch.list_repos("gl-9")
+
+
+# ---------- no usable keyring (H5) ----------
+
+def headless(env):
+    import keyring.backends.fail
+
+    from mergewise.adapters.secrets.chain import ChainSecretStore
+    from mergewise.adapters.secrets.env_store import EnvSecretStore
+    from mergewise.adapters.secrets.keyring_store import KeyringSecretStore
+
+    w = world()
+    w.secrets = ChainSecretStore([KeyringSecretStore(backend=keyring.backends.fail.Keyring()), EnvSecretStore(env)])
+    w.manage.secrets = w.secrets
+    return w
+
+
+def test_no_keyring_names_the_env_vars_and_burns_no_id():
+    w = headless({})
+    for _ in range(2):
+        with pytest.raises(ConnectionRefused) as e:
+            add(w, write_token=WRITE)
+        assert e.value.code == "keyring-unavailable"
+        assert "MERGEWISE_TOKEN_GL_1_READ" in str(e.value) and "MERGEWISE_TOKEN_GL_1_WRITE" in str(e.value)
+        assert READ not in str(e.value) and w.stores.connections.list() == []
+
+
+def test_the_same_add_succeeds_once_the_env_holds_the_tokens():
+    w = headless({"MERGEWISE_TOKEN_GL_1_READ": READ, "MERGEWISE_TOKEN_GL_1_WRITE": WRITE})
+    view = add(w, write_token=WRITE)
+    assert view.id == "gl-1" and view.has_write_token
+
+
+def test_env_holding_other_tokens_is_refused():
+    w = headless({"MERGEWISE_TOKEN_GL_1_READ": "something-else"})
+    with pytest.raises(ConnectionRefused) as e:
+        add(w)
+    assert e.value.code == "keyring-unavailable"
+
+
+def test_a_chosen_id_is_used_and_must_be_free():
+    w = world()
+    assert add(w, id="work").id == "work"
+    with pytest.raises(ConnectionRefused) as e:
+        add(w, id="work")
+    assert e.value.code == "id-taken"
+    with pytest.raises(ConnectionRefused):
+        add(w, id="Bad:Id")

@@ -9,8 +9,9 @@ from dataclasses import replace
 from mergewise.application.dto import UNSET, AddConnection, ConnectionView, TestResult, UpdateConnection
 from mergewise.application.ports.clock import Clock
 from mergewise.application.ports.code_host import CodeHost, HostError, TokenExpired, TokenInfo
-from mergewise.application.ports.secrets import SecretStore, SecretUnavailable
+from mergewise.application.ports.secrets import SecretStore, SecretUnavailable, token_env_name
 from mergewise.application.ports.store import ConnectionRepo
+from mergewise.domain.change_request import CONNECTION_ID
 from mergewise.domain.connection import Connection, RepoScope
 
 from .errors import ConnectionRefused, NotFound
@@ -87,23 +88,50 @@ class ManageConnections:
         return c
 
     # -- use cases
+    def _store_tokens(self, connection_id: str, read: str, write: str | None) -> None:
+        """Into the secret store; with no usable keyring, the environment must already hold exactly these tokens."""
+        try:
+            self.secrets.put(connection_id, "read", read)
+            if write:
+                self.secrets.put(connection_id, "write", write)
+            return
+        except SecretUnavailable:
+            pass
+        try:
+            from_env = (self.secrets.get(connection_id, "read") == read
+                        and (not write or self.secrets.get(connection_id, "write") == write))
+        except SecretUnavailable:
+            from_env = False
+        if not from_env:
+            names = token_env_name(connection_id, "read") + (
+                f" and {token_env_name(connection_id, 'write')}" if write else "")
+            raise ConnectionRefused("keyring-unavailable",
+                                    f"no usable keyring: set {names} in the service environment, then add the "
+                                    f"connection again with id {connection_id}")
+
     def add_connection(self, cmd: AddConnection) -> ConnectionView:
         now = self.clock.now()
+        if cmd.id is not None:
+            if not CONNECTION_ID.match(cmd.id):
+                raise ConnectionRefused("invalid-id", "an id is 1-32 of a-z, 0-9 and -, starting with a letter or digit")
+            if self.connections.get(cmd.id) is not None:
+                raise ConnectionRefused("id-taken", f"connection {cmd.id} exists")
         scope = RepoScope(cmd.scope, frozenset(cmd.repos))
         draft = Connection(_PENDING, cmd.host_kind, cmd.base_url.rstrip("/"), cmd.label, None, scope, now, None, None)
         account, info = self._check_read(draft, cmd.read_token)
         if cmd.write_token:
             self._check_write(draft, cmd.write_token, account)
-        connection = replace(self._with_info(draft, account, info), id=self.connections.next_id(cmd.host_kind),
-                             last_ok_at=now)
-        self.secrets.put(connection.id, "read", cmd.read_token)
+        connection_id = cmd.id or self.connections.next_id(cmd.host_kind)
+        connection = replace(self._with_info(draft, account, info), id=connection_id, last_ok_at=now)
+        self._store_tokens(connection.id, cmd.read_token, cmd.write_token)
         try:
-            if cmd.write_token:
-                self.secrets.put(connection.id, "write", cmd.write_token)
             self.connections.add(connection)
         except BaseException:
-            self.secrets.delete(connection.id, "read")
-            self.secrets.delete(connection.id, "write")
+            for kind in ("read", "write"):
+                try:
+                    self.secrets.delete(connection.id, kind)
+                except SecretUnavailable:
+                    pass
             raise
         return view_of(connection, self.secrets)
 

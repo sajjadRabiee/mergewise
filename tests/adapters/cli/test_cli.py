@@ -266,3 +266,10 @@ def test_status_marks_new_changes():
     line_new = next(x for x in out.splitlines() if "acme/api!12" in x)
     line_old = next(x for x in out.splitlines() if "acme/web!3" in x)
     assert "new changes" in line_new and "new changes" not in line_old
+
+
+def test_connections_add_with_a_chosen_id():
+    rec = Recorder({("POST", "/connections"): (201, {"id": "work", "label": "W", "has_write_token": False})})
+    run(["connections", "add", "--id", "work", "--host", "gitlab", "--base-url", "https://x", "--label", "W",
+         "--token-stdin"], client=ApiClient("http://x", "t", transport=rec), stdin="tok\n")
+    assert rec.calls[0][2]["id"] == "work"

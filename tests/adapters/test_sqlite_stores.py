@@ -73,7 +73,7 @@ def test_no_column_named_like_token(db):
 
 
 def test_connections_round_trip_and_ids(s):
-    assert s.connections.next_id("gitlab") == "gl-1" and s.connections.next_id("github") == "gh-2"
+    assert s.connections.next_id("gitlab") == "gl-1" and s.connections.next_id("github") == "gh-1"  # a peek
     c = conn_()
     s.connections.add(c)
     assert s.connections.get("gl-1") == c
@@ -85,7 +85,7 @@ def test_connections_round_trip_and_ids(s):
     assert s.connections.get("gl-1") == changed and s.connections.list() == [changed]
     s.connections.remove("gl-1")
     assert s.connections.get("gl-1") is None and s.connections.list() == []
-    assert s.connections.next_id("gitlab") == "gl-3"  # ids are never reused
+    assert s.connections.next_id("gitlab") == "gl-2"  # ids are never reused
 
 
 def test_two_connections_same_repo_number(s):

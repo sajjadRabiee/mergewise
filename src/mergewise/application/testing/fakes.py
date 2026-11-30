@@ -237,13 +237,15 @@ class InMemoryConnections:
         self._seq = 0
 
     def next_id(self, host_kind: HostKind) -> str:
-        self._seq += 1
-        return f"{'gl' if host_kind == 'gitlab' else 'gh'}-{self._seq}"
+        return f"{'gl' if host_kind == 'gitlab' else 'gh'}-{self._seq + 1}"
 
     def add(self, connection: Connection) -> None:
         if connection.id in self._rows:
             raise ValueError(f"connection {connection.id} exists")
         self._rows[connection.id] = connection
+        n = connection.id.rsplit("-", 1)[-1]
+        if n.isdigit():
+            self._seq = max(self._seq, int(n))
 
     def save(self, connection: Connection) -> None:
         self._rows[connection.id] = connection
