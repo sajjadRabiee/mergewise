@@ -258,3 +258,11 @@ def test_comments_with_outcomes(s):
     s.comments.set_outcome(ids[0], Outcome.REJECTED, T0, None)
     s.comments.set_outcome(ids[2], Outcome.ACCEPTED, T0, None)
     assert [c.id for c in s.comments.with_outcomes((Outcome.REJECTED, Outcome.ACCEPTED))] == [ids[0], ids[2]]
+
+
+def test_ever_requested_is_remembered(s):
+    s.change_requests.upsert(cr(), T0)  # i_am_reviewer True
+    s.change_requests.upsert(ChangeRequest(GL, "t", "bob", "u", "opened", False, "feat", "main", "d", "H2", False), T0)
+    assert s.change_requests.get(GL).ever_requested and not s.change_requests.get(GL).cr.i_am_reviewer
+    s.change_requests.upsert(ChangeRequest(GH, "t", "bob", "u", "opened", False, "feat", "main", "d", "H1", False), T0)
+    assert not s.change_requests.get(GH).ever_requested

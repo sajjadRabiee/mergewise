@@ -191,7 +191,7 @@ class PollReviewRequests:
 
     def _gather(self, connection: Connection, host: CodeHost, now: datetime) -> set[str]:
         """Refresh this connection's rows. Returns what a failed expansion call left unknown (repos and keys)."""
-        mine = [c for c in host.list_review_requests(connection.scope) if not is_excluded(c)]
+        mine = [c for c in host.list_review_requests(connection.scope) if not is_excluded(c) and self._mine(c)]
         mine_refs = {c.ref for c in mine}
         for c in mine:
             self._upsert(host, replace(c, i_am_reviewer=True), now)
@@ -205,6 +205,14 @@ class PollReviewRequests:
                           if not t.cr.i_am_reviewer}
         self.s.change_requests.mark_closed(connection.id, open_refs)
         return failed
+
+    def _mine(self, cr: ChangeRequest) -> bool:
+        """Requested now, or requested before (the host may drop me once I review); a change request I only
+        commented on, or my own, is never mine."""
+        if cr.i_am_reviewer:
+            return True
+        tracked = self.s.change_requests.get(cr.ref)
+        return tracked is not None and tracked.ever_requested
 
     def _expand(self, connection: Connection, host: CodeHost, mine: list[ChangeRequest],
                 now: datetime) -> tuple[list[ChangeRequest], set[str]]:

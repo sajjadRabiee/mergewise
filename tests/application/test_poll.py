@@ -492,3 +492,29 @@ def test_review_now_full_scope_passes_no_since_heads():
     request_review_now(w.stores.settings, A, "H1", w.clock.now(), scope="full")
     w.tick()
     assert seen == {}
+
+
+# ---------- who is "mine" (GitHub: requested now, or requested before and reviewed since) ----------
+
+def test_drive_by_reviewed_pr_is_never_mine():
+    w = live(cr(A, mine=False))  # found only by reviewed-by: never requested
+    settled(w)
+    assert w.start.calls == [] and (w.tracked(A) is None or not w.tracked(A).cr.i_am_reviewer)
+
+
+def test_requested_then_reviewed_stays_mine():
+    w = live(cr(A))
+    w.tick()
+    assert w.tracked(A).ever_requested
+    w.host.review_requests = [cr(A, head="H2", mine=False)]  # GitHub dropped me from requested after my review
+    w.tick()
+    assert w.tracked(A).cr.i_am_reviewer
+    assert w.tick(advance=SETTLE).started == set_key([A])
+
+
+def test_removed_before_review_is_dropped():
+    w = live(cr(A))
+    w.tick()
+    w.host.review_requests = []  # the author removed me before I reviewed: in neither search
+    w.tick(advance=SETTLE)
+    assert w.tracked(A).cr.state == "closed" and w.start.calls == []

@@ -27,7 +27,7 @@ def host(routes, base="https://github.com"):
 
 def search(call):
     q = call["query"]["q"][0]
-    return (200, {}, fixture("search_requested.json" if "review-requested:@me" in q else "search_reviewed.json"))
+    return (200, {}, fixture("search_requested.json" if "user-review-requested:@me" in q else "search_reviewed.json"))
 
 
 ME = {("GET", "/user"): (200, {}, fixture("user.json"))}
@@ -43,17 +43,25 @@ def test_is_a_code_host_and_registered():
     assert registry.network_hosts("github", "https://ghe.example.com") == ["ghe.example.com"]
 
 
-def test_reviewed_pr_stays_watched():
+def test_requested_prs_are_mine_reviewed_by_hits_are_only_candidates():
     h, t = host({**ME, **PULLS, ("GET", "/search/issues"): search})
-    crs = h.list_review_requests(RepoScope("all"))
-    assert sorted(c.ref.number for c in crs) == [5, 7]  # 5: I reviewed it, so I am no longer "requested"
-    assert all(c.i_am_reviewer for c in crs)
+    crs = {c.ref.number: c for c in h.list_review_requests(RepoScope("all"))}
+    assert sorted(crs) == [5, 7]
+    assert crs[7].i_am_reviewer and not crs[5].i_am_reviewer  # 5: I only reviewed it; the poll decides
     qs = [c["query"]["q"][0] for c in t.calls if c["path"] == "/search/issues"]
-    assert any("review-requested:@me" in q for q in qs) and any("reviewed-by:@me" in q for q in qs)
-    assert all("is:pr" in q and "is:open" in q for q in qs)
-    seven = next(c for c in crs if c.ref.number == 7)
+    assert any("user-review-requested:@me" in q for q in qs) and any("reviewed-by:@me" in q for q in qs)
+    assert not any(" review-requested:@me" in q for q in qs)  # never team requests
+    assert all("is:pr" in q and "is:open" in q and "-author:@me" in q for q in qs)
+    seven = crs[7]
     assert (seven.head_sha, seven.source_branch, seven.author, seven.state) == ("41d07e9c", "ABC-7-windows", "bob",
                                                                                "opened")
+
+
+def test_own_pr_is_never_a_review_request():
+    own = {**fixture("pull_5.json"), "user": {"login": "alice", "id": 4242}}
+    h, _ = host({**ME, ("GET", "/repos/acme/cli/pulls/7"): (200, {}, fixture("pull_7.json")),
+                 ("GET", "/repos/acme/cli/pulls/5"): (200, {}, own), ("GET", "/search/issues"): search})
+    assert [c.ref.number for c in h.list_review_requests(RepoScope("all"))] == [7]
 
 
 def test_review_requests_filtered_by_scope_before_fetching():

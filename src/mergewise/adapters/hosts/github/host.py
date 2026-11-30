@@ -88,20 +88,25 @@ class GitHubHost:
         return RepoPage(repos, mapping.next_page(hdrs.get("link")))
 
     def list_review_requests(self, scope: RepoScope) -> list[ChangeRequest]:
-        """Open PRs where I am requested, or already reviewed (GitHub drops a reviewer from requested_reviewers
-        once they submit a review, so a new head would otherwise never be re-reviewed)."""
+        """Open PRs where I am directly requested (i_am_reviewer), plus PRs I already reviewed (i_am_reviewer
+        false): GitHub drops a reviewer from requested_reviewers once they review, so the poll keeps one of those
+        only when it saw me requested on it before. Team requests and my own PRs are never included."""
         me = self.whoami()
-        found: dict[tuple[str, int], None] = {}
-        for who in ("review-requested:@me", "reviewed-by:@me"):
-            for item in self._all_pages("/search/issues", {"q": f"is:pr is:open archived:false {who}"}, "items"):
+        found: dict[tuple[str, int], bool] = {}
+        for who, requested in (("user-review-requested:@me", True), ("reviewed-by:@me", False)):
+            q = f"is:pr is:open archived:false -author:@me {who}"
+            for item in self._all_pages("/search/issues", {"q": q}, "items"):
                 repo = (item.get("repository_url") or "").split("/repos/", 1)[-1]
                 if repo and scope.allows(repo):
-                    found.setdefault((repo, int(item["number"])), None)
+                    key = (repo, int(item["number"]))
+                    found[key] = found.get(key, False) or requested
         out = []
-        for repo, number in sorted(found):
+        for (repo, number), requested in sorted(found.items()):
             cr = mapping.change_request(self.http.get(f"{self._repo(repo)}/pulls/{number}"), self.connection.id,
                                         repo, me.username)
-            out.append(ChangeRequest(**{**cr.__dict__, "i_am_reviewer": True}))
+            if cr.author == me.username:
+                continue
+            out.append(ChangeRequest(**{**cr.__dict__, "i_am_reviewer": requested}))
         return out
 
     def get_change_request(self, ref: ChangeRef) -> ChangeRequest:

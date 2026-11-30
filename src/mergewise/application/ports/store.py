@@ -21,6 +21,7 @@ class TrackedChangeRequest:
     head_seen_at: datetime | None
     last_reviewed_head: str | None
     baseline: bool = False  # counted as reviewed at go-live (the connection's first poll), never really reviewed
+    ever_requested: bool = False  # I was a requested reviewer at some point (kept after the host drops me)
 
 
 @dataclass(frozen=True)
@@ -109,7 +110,7 @@ class ConnectionRepo(Protocol):
 class ChangeRequestRepo(Protocol):
     def upsert(self, cr: ChangeRequest, seen_at: datetime) -> TrackedChangeRequest:
         """Store the change request; a new head (or a new row) gets head_seen_at=seen_at, an unchanged head keeps
-        its time. last_reviewed_head and baseline are kept."""
+        its time. last_reviewed_head and baseline are kept; ever_requested becomes true once i_am_reviewer is."""
         ...
 
     def get(self, ref: ChangeRef) -> TrackedChangeRequest | None: ...

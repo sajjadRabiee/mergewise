@@ -120,24 +120,26 @@ class SqliteChangeRequests(_Base):
             web_url=r["web_url"], state=r["state"], draft=bool(r["draft"]), source_branch=r["source_branch"],
             target_branch=r["target_branch"], description=r["description"], head_sha=r["head_sha"],
             i_am_reviewer=bool(r["i_am_reviewer"]))
-        return TrackedChangeRequest(cr, _dt(r["head_seen_at"]), r["last_reviewed_head"], bool(r["baseline"]))
+        return TrackedChangeRequest(cr, _dt(r["head_seen_at"]), r["last_reviewed_head"], bool(r["baseline"]),
+                                    bool(r["ever_requested"]))
 
     def upsert(self, cr: ChangeRequest, seen_at: datetime) -> TrackedChangeRequest:
         ref = cr.ref
         with self._tx():
             self.db.execute(
                 "INSERT INTO change_requests(connection_id, repo, number, title, author, web_url, state, draft, "
-                "source_branch, target_branch, description, head_sha, i_am_reviewer, head_seen_at) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                "source_branch, target_branch, description, head_sha, i_am_reviewer, head_seen_at, ever_requested) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
                 "ON CONFLICT(connection_id, repo, number) DO UPDATE SET title=excluded.title, "
                 "author=excluded.author, web_url=excluded.web_url, state=excluded.state, draft=excluded.draft, "
                 "source_branch=excluded.source_branch, target_branch=excluded.target_branch, "
                 "description=excluded.description, i_am_reviewer=excluded.i_am_reviewer, "
+                "ever_requested=MAX(change_requests.ever_requested, excluded.ever_requested), "
                 "head_seen_at=CASE WHEN change_requests.head_sha = excluded.head_sha "
                 "THEN change_requests.head_seen_at ELSE excluded.head_seen_at END, head_sha=excluded.head_sha",
                 (ref.connection_id, ref.repo, ref.number, cr.title, cr.author, cr.web_url, cr.state, int(cr.draft),
                  cr.source_branch, cr.target_branch, cr.description, cr.head_sha, int(cr.i_am_reviewer),
-                 _ts(seen_at)))
+                 _ts(seen_at), int(cr.i_am_reviewer)))
             row = self.db.execute("SELECT * FROM change_requests WHERE connection_id=? AND repo=? AND number=?",
                                   (ref.connection_id, ref.repo, ref.number)).fetchone()
         return self._row(row)

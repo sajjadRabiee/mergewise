@@ -265,10 +265,10 @@ class InMemoryChangeRequests:
     def upsert(self, cr: ChangeRequest, seen_at: datetime) -> TrackedChangeRequest:
         old = self._rows.get(cr.ref)
         if old is None:
-            row = TrackedChangeRequest(cr, seen_at, None)
+            row = TrackedChangeRequest(cr, seen_at, None, ever_requested=cr.i_am_reviewer)
         else:
             seen = old.head_seen_at if old.cr.head_sha == cr.head_sha else seen_at
-            row = replace(old, cr=cr, head_seen_at=seen)
+            row = replace(old, cr=cr, head_seen_at=seen, ever_requested=old.ever_requested or cr.i_am_reviewer)
         self._rows[cr.ref] = row
         return row
 

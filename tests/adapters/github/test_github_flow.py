@@ -22,7 +22,7 @@ PR7 = ChangeRef("gh-1", "acme/cli", 7)
 
 def search(call):
     q = call["query"]["q"][0]
-    return (200, {}, fixture("search_requested.json") if "review-requested:@me" in q else {"items": []})
+    return (200, {}, fixture("search_requested.json") if "user-review-requested:@me" in q else {"items": []})
 
 
 def scopes_by_token(call):
