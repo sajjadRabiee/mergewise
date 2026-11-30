@@ -150,6 +150,10 @@ class ManageConnections:
             c = replace(self._with_info(c, account, info), last_ok_at=self.clock.now(), last_error=None)
         if cmd.write_token not in (UNSET, None):
             self._check_write(c, str(cmd.write_token), c.account)
+        elif cmd.read_token is not UNSET and cmd.write_token is UNSET:
+            stored = self.secrets.get(c.id, "write")
+            if stored:  # the kept write token must post as the account the new read token reads as
+                self._check_write(c, stored, c.account)
         # every check passed: now write
         if cmd.read_token is not UNSET:
             self.secrets.put(c.id, "read", str(cmd.read_token))

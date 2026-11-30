@@ -240,3 +240,13 @@ def test_updating_the_write_token_clears_the_connections_pause():
     w.stores.settings.set("paused_reason:gl-1", "write-token")
     w.manage.update_connection("gl-1", UpdateConnection(write_token=WRITE))
     assert w.stores.settings.get("paused_reason:gl-1") is None
+
+
+def test_a_new_read_token_of_another_account_is_refused_while_the_write_token_stays():
+    other_read = "tok-SECRET-read-B"
+    w = world(**{other_read: fakes.FakeCodeHost(token_info=RO, account=Account("9", "mallory"))})
+    add(w, write_token=WRITE)
+    with pytest.raises(ConnectionRefused) as e:
+        w.manage.update_connection("gl-1", UpdateConnection(read_token=other_read))
+    assert e.value.code == "write-token-other-account"
+    assert w.secrets.get("gl-1", "read") == READ and w.stores.connections.get("gl-1").account == "alice"
