@@ -58,3 +58,12 @@ def test_verdict_from_severities_and_worst():
     assert Verdict.for_severities([]) is Verdict.NONE
     assert Verdict.worst([Verdict.NONE, Verdict.NEEDS_CHANGES]) is Verdict.NEEDS_CHANGES
     assert Verdict.worst([]) is Verdict.NONE
+
+
+def test_connection_keeps_non_secret_token_facts():
+    now = datetime(2026, 11, 30, tzinfo=UTC)
+    c = Connection("gh-2", "github", "https://github.com", "GH", "alice", RepoScope("all"), now, None, None)
+    assert (c.read_only, c.verified, c.scopes) == (None, False, ())
+    c2 = Connection("gl-1", "gitlab", "https://gitlab.example.com", "GL", "alice", RepoScope("all"), now, None, None,
+                    read_only=True, verified=True, scopes=("read_api",))
+    assert c2.read_only and c2.verified and c2.scopes == ("read_api",)

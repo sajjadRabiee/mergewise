@@ -33,3 +33,7 @@ class Connection:
     created_at: datetime
     last_ok_at: datetime | None
     last_error: str | None
+    # What the host reported about the read token (never the token itself).
+    read_only: bool | None = None
+    verified: bool = False
+    scopes: tuple[str, ...] = ()
