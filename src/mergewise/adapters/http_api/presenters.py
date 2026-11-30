@@ -10,6 +10,12 @@ from mergewise.domain.finding import Outcome
 from mergewise.domain.review import Review, ReviewStatus
 
 
+def review_progress(tracked) -> tuple[str | None, bool]:
+    """(last reviewed head, changed since that review). A go-live baseline is not a review."""
+    last = None if tracked.baseline else tracked.last_reviewed_head
+    return last, last is not None and tracked.cr.head_sha != last
+
+
 def ts(dt: datetime | None) -> str | None:
     if dt is None:
         return None
@@ -64,10 +70,12 @@ class Presenter:
     # -- change requests
     def queue_row(self, row, settle_s: int) -> dict:
         cr = row.tracked.cr
+        last, changed = review_progress(row.tracked)
         return {"ref": cr.ref.key, "connection_id": cr.ref.connection_id, "host_kind": self.host_kind(
                     cr.ref.connection_id), "repo": cr.ref.repo, "number": cr.ref.number,
                 "display_ref": self.display_ref(cr.ref), "title": cr.title, "author": cr.author,
                 "web_url": cr.web_url or "https://invalid.example", "draft": cr.draft, "head": cr.head_sha[:8],
+                "last_reviewed_head": last[:8] if last else None, "changed_since_review": changed,
                 "status": row.status, "requested": row.requested, "head_seen_at": ts(row.newest_seen),
                 "settle_s": settle_s, "set_refs": [r.key for r in row.set_refs]}
 

@@ -193,3 +193,15 @@ def test_undo_contract(doc):
     assert set(undo["required"]) == {"deleted", "kept_with_replies"}
     assert undo["properties"]["kept_with_replies"]["items"]["type"] == "string"
     assert "no-write-token" in str(op["responses"]["409"]) or "no-write-token" in op["description"]
+
+
+def test_review_changes_contract(doc):
+    row = doc["components"]["schemas"]["ChangeRequestRow"]
+    assert {"last_reviewed_head", "changed_since_review"} <= set(row["required"])
+    assert row["properties"]["last_reviewed_head"]["type"] == ["string", "null"]
+    assert row["properties"]["changed_since_review"]["type"] == "boolean"
+    op = doc["paths"]["/change-requests/{ref}/review-now"]["post"]
+    assert op["requestBody"]["required"] is False
+    body = doc["components"]["schemas"]["ReviewNowRequest"]
+    assert body["properties"]["scope"]["enum"] == ["changes", "full"]
+    assert "nothing-new" in str(op["responses"]["409"])

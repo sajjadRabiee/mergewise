@@ -155,3 +155,18 @@ def test_approve_unknown_ref_is_404(api):
     api.seed()
     status, body = api.call("POST", "/change-requests/gl-1%3Aacme%2Fnope%3A1/approve")
     assert status == 404 and body["error"]["code"] == "not_found"
+
+
+@pytest.mark.parametrize("last,head,baseline,expected", [
+    (None, "H1", False, (None, False)),        # never reviewed
+    ("H1", "H1", False, ("H1", False)),        # reviewed at this head
+    ("H1", "H2", False, ("H1", True)),         # reviewed before, new commits since
+    ("H1", "H2", True, (None, False)),         # a go-live baseline is not a review
+])
+def test_changed_since_review_truth_table(last, head, baseline, expected):
+    from types import SimpleNamespace
+
+    from mergewise.adapters.http_api.presenters import review_progress
+
+    tracked = SimpleNamespace(last_reviewed_head=last, baseline=baseline, cr=SimpleNamespace(head_sha=head))
+    assert review_progress(tracked) == expected
