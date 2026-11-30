@@ -52,3 +52,5 @@ addopts = "-m 'not claude'"
 line-length = 120
 target-version = "py312"
 src = ["src", "tests"]
+# The legacy package is a temporary strangler copy, deleted in the last task; it keeps its original style.
+extend-exclude = ["src/mergewise/legacy", "tests/legacy"]

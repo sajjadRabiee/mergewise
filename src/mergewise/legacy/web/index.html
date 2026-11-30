@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MR review</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --ink:#1E1B3A;--paper:#F7F7FB;--surface:#FFFFFF;--line:#E4E3EF;--mute:#5F5C78;
+  --indigo:#4F46E5;--on-indigo:#FFFFFF;--emerald:#059669;--amber:#B45309;--rose:#BE123C;--slate:#64748B;
+  --rose-tint:#FFF1F3;
+  --ui:-apple-system,"SF Pro Text",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --ink:#E8E7F5;--paper:#12111F;--surface:#1A1930;--line:#2C2A45;--mute:#A3A1BF;
+  --indigo:#818CF8;--on-indigo:#12111F;--emerald:#34D399;--amber:#FBBF24;--rose:#FB7185;--slate:#94A3B8;
+  --rose-tint:#341525;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--ui);-webkit-font-smoothing:antialiased}
+/* one centered column; header, schedule, banners, tabs and panels all share its edges */
+main{max-width:1080px;margin:0 auto;padding:40px 24px 64px}
+h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 8px}
+h2{font-size:20px;line-height:1.3;font-weight:600;margin:0}
+h3{font-size:15px;font-weight:600;margin:32px 0 8px}
+a{color:var(--indigo);text-underline-offset:2px}
+:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:13px}
+a.mono{overflow-wrap:anywhere}
+.mute{color:var(--mute)}
+.nowrap{white-space:nowrap}
+.t-indigo{color:var(--indigo)}.t-emerald{color:var(--emerald)}.t-amber{color:var(--amber)}.t-rose{color:var(--rose)}.t-slate{color:var(--slate)}
+/* read by screen readers, not shown: the tab names each panel, so its h2 is only a landmark */
+.sr,[role="tabpanel"] h2{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* service state */
+#status{margin:0;color:var(--mute);max-width:72ch;overflow-wrap:anywhere}
+#status .bad{color:var(--rose)}
+.banner{margin:16px 0 0;padding:12px 16px;background:var(--rose-tint);color:var(--rose);border:1px solid var(--rose);border-radius:8px}
+.banner p{margin:0}
+.banner .cmd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.banner code{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px 8px;user-select:all;overflow-wrap:anywhere}
+
+/* schedule: when the review loop checks GitLab next, as a slim bar from the last check to the next */
+.sched{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-top:16px}
+.sched-main{flex:1 1 280px;max-width:480px;min-width:0}
+#sched-text{margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+#sched-learn{margin:4px 0 0;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pbar{position:relative;height:4px;margin-top:8px;border-radius:2px;background:var(--line);overflow:hidden}
+.pbar i{position:absolute;top:0;bottom:0;left:0;width:0;border-radius:2px;background:var(--indigo)}
+.pbar.busy i{width:30%;animation:sweep 1.4s ease-in-out infinite}
+@keyframes sweep{0%{left:-30%}100%{left:100%}}
+@media (prefers-reduced-motion:reduce){.pbar.busy i{animation:none;left:0;width:100%;opacity:.45}}
+/* settings: an inline panel above the tabs, ruled like the rows, not boxed */
+.settings{margin-top:16px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.settings h2{font-size:15px}
+.fields{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;margin-top:12px}
+.fields label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}
+.fields select{color:var(--ink)}
+.settings .note{margin:12px 0 0;max-width:72ch}
+#s-msg{font-size:13px;line-height:1.4;padding-bottom:7px}
+
+/* tabs: an indigo underline marks the selected one */
+.tabs{display:flex;gap:24px;margin-top:40px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;display:inline-flex;align-items:baseline;gap:6px;margin:0 0 -1px;padding:10px 2px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mute);font:inherit;font-size:15px;font-weight:500;white-space:nowrap;cursor:pointer}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--indigo)}
+.tab:focus-visible{outline-offset:-2px}
+.count{font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--mute)}
+.count.alert{color:var(--rose)}
+[role="tabpanel"]{padding-top:24px}
+[role="tabpanel"]:focus-visible{outline-offset:8px}
+.panelhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.panelhead p{margin:0;color:var(--mute)}
+
+/* buttons and inputs */
+button,select{font:inherit;font-size:13px;line-height:1.4;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.quiet,select{color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+button.quiet:hover,select:hover{border-color:var(--indigo)}
+button.primary{color:var(--on-indigo);background:var(--indigo);border:1px solid var(--indigo);font-weight:600}
+button.primary:hover{filter:brightness(1.08)}
+.err{color:var(--rose);font-size:13px}
+.note{color:var(--mute);font-size:13px}
+.act{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+
+/* lanes: rail, info, then the stepper with its action (the action wraps below the stepper when space runs out) */
+.lanes,.rows{border-top:1px solid var(--line)}
+.lane{display:grid;grid-template-columns:4px minmax(240px,1fr) minmax(320px,1.4fr);column-gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.rail{align-self:stretch;border-radius:2px;background:var(--tone)}
+.lane.amber{--tone:var(--amber)}.lane.indigo{--tone:var(--indigo)}.lane.emerald{--tone:var(--emerald)}
+.lane.rose{--tone:var(--rose)}.lane.slate{--tone:var(--slate)}
+.lane-info{min-width:0}
+.lane-ref{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;min-width:0}
+.lane-title{margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.lane-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
+.lane-meta .st{font-weight:600;color:var(--tone)}
+.track{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;min-width:0}
+.track .steps{flex:1 1 300px;max-width:400px}
+
+.steps{list-style:none;margin:0;padding:0;display:flex}
+.step{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:var(--mute);text-align:center}
+.step+.step::before{content:"";position:absolute;top:6px;right:calc(50% + 10px);left:calc(-50% + 10px);height:2px;background:var(--line)}
+.step.done+.step::before{background:var(--tone)}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);background:var(--surface)}
+.step.done .dot{background:var(--tone);border-color:var(--tone)}
+.step.cur .dot{border-color:var(--tone);background:var(--surface);box-shadow:inset 0 0 0 2px var(--surface),inset 0 0 0 6px var(--tone)}
+.step.cur{color:var(--ink);font-weight:600}
+.step.cur.pulse .dot{animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{outline:0 solid transparent}50%{outline:4px solid color-mix(in srgb,var(--tone) 30%,transparent)}}
+@media (prefers-reduced-motion:reduce){.step.cur.pulse .dot{animation:none}}
+.empty{padding:16px 0;color:var(--mute);border-bottom:1px solid var(--line);margin:0}
+
+/* rows (reviews, comments) */
+.row{padding:16px 0;border-bottom:1px solid var(--line);min-width:0}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:start}
+.rrow .act{justify-content:flex-end;max-width:360px}
+.mr{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;min-width:0}
+.mr+.mr{margin-top:6px}
+.mr .title{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-top:6px;font-size:13px;color:var(--mute)}
+.dotword{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-weight:600}
+.dotword::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.errline{display:block;margin-top:4px;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chead{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;font-size:13px}
+.chead .rule{font-weight:600}
+.chead .thread{margin-left:auto}
+.cbody{display:flex;gap:16px;align-items:baseline;margin-top:8px;min-width:0}
+.ctext{flex:1;min-width:0}
+.preview{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cbody button{flex:none}
+.full .text{margin:0;padding:0 0 0 14px;border-left:2px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.evidence{margin:10px 0 0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.evidence .label{color:var(--mute);margin-right:8px}
+.filters{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:16px;font-size:13px}
+.filters label{display:flex;gap:8px;align-items:center;min-width:0}
+.filters select{max-width:100%;min-width:0}
+
+/* learning tables */
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+#rules{min-width:640px}#lessons{min-width:560px}
+th,td{text-align:left;padding:12px 16px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;font-weight:600;color:var(--mute);border-top:1px solid var(--line);white-space:nowrap}
+td{font-size:13px}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+th.right,td.right{text-align:right;padding-right:0}
+td.right .act{justify-content:flex-end}
+.ev{max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bar{display:inline-block;vertical-align:middle;width:72px;height:4px;border-radius:2px;background:var(--line);margin-right:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--emerald)}
+#panel-learning h3:first-of-type{margin-top:0}
+
+footer{margin-top:48px;color:var(--mute);font-size:13px}
+
+@media (max-width:760px){
+  main{padding:24px 16px 48px}
+  .lane{grid-template-columns:4px minmax(0,1fr);row-gap:12px}
+  .rail{grid-row:1 / span 2}
+  .track{grid-column:2}
+}
+@media (max-width:640px){
+  .tabs{gap:8px;justify-content:space-between}
+  .tab{padding-left:0;padding-right:0}
+  .rrow{grid-template-columns:minmax(0,1fr)}
+  .rrow .act{justify-content:flex-start;max-width:none}
+  .mr .title{flex-basis:100%}
+  /* an open comment gets the full width; its Hide button follows the text */
+  .cbody.open{flex-wrap:wrap}
+  .cbody.open .ctext{flex-basis:100%}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>MR review</h1>
+  <p id="status">Loading.</p>
+  <div class="sched">
+    <div class="sched-main">
+      <p id="sched-text">Loading the schedule.</p>
+      <div class="pbar" id="pbar" role="progressbar" aria-labelledby="sched-text" aria-valuemin="0" aria-valuemax="100"><i id="pfill"></i></div>
+      <p id="sched-learn"></p>
+    </div>
+    <button type="button" class="quiet" id="settings-toggle" aria-expanded="false" aria-controls="settings">Settings</button>
+  </div>
+  <section id="settings" class="settings" aria-labelledby="settings-title" hidden>
+    <h2 id="settings-title">Review timing</h2>
+    <div class="fields">
+      <label>Check GitLab every <select id="s-tick"></select></label>
+      <label>Wait after the last push <select id="s-settle"></select></label>
+      <button type="button" class="quiet" id="s-save">Save</button>
+      <span id="s-msg" role="status"></span>
+    </div>
+    <p class="note">Checking every 1–2 minutes multiplies GitLab calls; every 15–30 minutes delays reviews (one review starts per check).</p>
+  </section>
+  <div id="banner"></div>
+</header>
+<div class="tabs" role="tablist" aria-label="Dashboard" id="tabs">
+  <button type="button" class="tab" role="tab" id="tab-mrs" data-tab="mrs" aria-controls="panel-mrs" aria-selected="true">Your MRs <span class="count" id="count-mrs" aria-hidden="true"></span><span class="sr" id="sr-mrs"></span></button>
+  <button type="button" class="tab" role="tab" id="tab-reviews" data-tab="reviews" aria-controls="panel-reviews" aria-selected="false" tabindex="-1">Reviews <span class="count" id="count-reviews" aria-hidden="true"></span><span class="sr" id="sr-reviews"></span></button>
+  <button type="button" class="tab" role="tab" id="tab-comments" data-tab="comments" aria-controls="panel-comments" aria-selected="false" tabindex="-1">Comments <span class="count" id="count-comments" aria-hidden="true"></span><span class="sr" id="sr-comments"></span></button>
+  <button type="button" class="tab" role="tab" id="tab-learning" data-tab="learning" aria-controls="panel-learning" aria-selected="false" tabindex="-1">Learning <span class="count" id="count-learning" aria-hidden="true"></span><span class="sr" id="sr-learning"></span></button>
+</div>
+<section id="panel-mrs" role="tabpanel" aria-labelledby="tab-mrs" tabindex="0">
+  <h2>Your MRs</h2>
+  <div class="panelhead"><p id="mrs-summary"></p><div id="checknow"></div></div>
+  <div id="my-mrs" class="lanes"></div>
+</section>
+<section id="panel-reviews" role="tabpanel" aria-labelledby="tab-reviews" tabindex="0" hidden>
+  <h2>Recent reviews</h2>
+  <div id="reviews" class="rows"></div>
+</section>
+<section id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" tabindex="0" hidden>
+  <h2>Comments and outcomes</h2>
+  <div class="filters">
+    <label>Project <select id="f-project"></select></label>
+    <label>Rule <select id="f-rule"></select></label>
+    <label>Outcome <select id="f-outcome"></select></label>
+  </div>
+  <div id="comments" class="rows"></div>
+</section>
+<section id="panel-learning" role="tabpanel" aria-labelledby="tab-learning" tabindex="0" hidden>
+  <h2>What it learned</h2>
+  <h3>Outcomes per rule</h3><div class="wrap"><table id="rules"></table></div>
+  <h3>Auto lessons</h3><div class="wrap"><table id="lessons"></table></div>
+</section>
+<footer>Auto reviews run in a sandbox with a read-only token.</footer>
+</main>
+<script>
+"use strict";
+var state = null, staleSince = null, loadError = null;
+var errors = {}; // key -> message, survives re-render
+var notes = {};  // key -> what the server said about an accepted request (e.g. queued), survives re-render
+var expanded = {}; // comment id -> true while its full text is shown, survives re-render
+var filters = {project: "", rule: "", outcome: ""};
+var TOKEN_CMD = "python -m mergewise.legacy.cli token set";
+var TABS = ["mrs", "reviews", "comments", "learning"];
+
+function $(id){return document.getElementById(id);}
+function el(tag, text, cls){var e = document.createElement(tag); if(text !== undefined && text !== null) e.textContent = String(text); if(cls) e.className = cls; return e;}
+function safeUrl(u){return (typeof u === "string" && u.indexOf("https://gitlab.example.com/") === 0) ? u : null;}
+function mrUrl(ref){
+  var i = String(ref).lastIndexOf("!"); if(i < 1) return null;
+  var iid = String(ref).slice(i + 1), project = String(ref).slice(0, i);
+  if(!/^\d+$/.test(iid) || !/^[\w.\-\/]+$/.test(project)) return null;
+  return safeUrl("https://gitlab.example.com/" + project + "/-/merge_requests/" + iid);
+}
+function link(text, url, cls){
+  var u = safeUrl(url);
+  if(!u) return el("span", text, cls);
+  var a = el("a", text, cls); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; return a;
+}
+function refLink(ref, url){return link(ref, url === undefined ? mrUrl(ref) : url, "mono");}
+function ago(s){
+  if(!s) return "never";
+  var t = Date.parse(s); if(isNaN(t)) return s;
+  var d = Math.max(0, (Date.now() - t) / 1000);
+  if(d < 45) return "just now"; if(d < 3570) return Math.max(1, Math.round(d/60)) + " min ago";
+  if(d < 129600) return Math.round(d/3600) + " h ago"; return Math.round(d/86400) + " d ago";
+}
+function short(s){return s ? String(s).slice(0, 8) : "";}
+function cap(s){s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1);}
+function plural(n, one, many){return n + " " + (n === 1 ? one : many);}
+function heads(r){try{var h = JSON.parse(r.heads_json || "{}"); return (h && typeof h === "object") ? h : {};}catch(e){return {};}}
+function dotword(text, tone){return el("span", text, "dotword t-" + tone);}
+
+// resolves to true when the service accepted the request; the error is shown inline next to the button otherwise
+function post(path, body, key){
+  return fetch(path, {method: "POST", headers: {"X-MR-Review": "1", "Content-Type": "application/json"}, body: JSON.stringify(body)})
+    .then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {ok: r.ok, j: j};});})
+    .then(function(x){
+      if(x.ok){
+        delete errors[key];
+        if(x.j && typeof x.j.status === "string") notes[key] = x.j.status; else delete notes[key];
+        return load().then(function(){return true;});
+      }
+      errors[key] = (x.j && x.j.error) || "request failed"; render(); return false;
+    })
+    .catch(function(e){errors[key] = "request failed: " + e; render(); return false;});
+}
+// kind: "primary" (Review now, Approve) or "quiet" (everything else). data-key lets focus survive a re-render.
+function btn(label, key, fn, kind){
+  var wrap = document.createDocumentFragment();
+  var b = el("button", label, kind || "quiet"); b.type = "button"; b.onclick = fn; b.setAttribute("data-key", key);
+  wrap.appendChild(b);
+  if(errors[key]) wrap.appendChild(el("span", errors[key], "err"));
+  else if(notes[key]) wrap.appendChild(el("span", notes[key], "note"));
+  return wrap;
+}
+function setHead(table, cols){
+  table.textContent = "";
+  var tr = el("tr");
+  cols.forEach(function(c){var th = typeof c === "string" ? el("th", c) : el("th", c[0], c[1]); th.scope = "col"; tr.appendChild(th);});
+  var th = el("thead"); th.appendChild(tr); table.appendChild(th);
+  var tb = el("tbody"); table.appendChild(tb); return tb;
+}
+function empty(tb, n, msg){var tr = el("tr"), td = el("td", msg, "mute"); td.colSpan = n; tr.appendChild(td); tb.appendChild(tr);}
+function cell(tr, content, cls){var td = el("td", null, cls); if(content instanceof Node) td.appendChild(content); else td.textContent = content === null || content === undefined ? "" : String(content); tr.appendChild(td); return td;}
+
+// ---- tabs: static markup, so polling only refreshes the counts and the selection and focus stay put
+function selectTab(name, focus){
+  if(TABS.indexOf(name) < 0) name = "mrs";
+  TABS.forEach(function(t){
+    var tab = $("tab-" + t), on = t === name;
+    tab.setAttribute("aria-selected", on ? "true" : "false");
+    tab.tabIndex = on ? 0 : -1;
+    $("panel-" + t).hidden = !on;
+  });
+  if(location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  if(focus) $("tab-" + name).focus();
+}
+function currentTab(){
+  for(var i = 0; i < TABS.length; i++) if($("tab-" + TABS[i]).getAttribute("aria-selected") === "true") return TABS[i];
+  return "mrs";
+}
+$("tabs").addEventListener("click", function(e){
+  var t = e.target.closest ? e.target.closest("[role=tab]") : null;
+  if(t) selectTab(t.getAttribute("data-tab"));
+});
+$("tabs").addEventListener("keydown", function(e){
+  var i = TABS.indexOf(currentTab()), n = TABS.length, next = null;
+  if(e.key === "ArrowRight") next = (i + 1) % n;
+  else if(e.key === "ArrowLeft") next = (i - 1 + n) % n;
+  else if(e.key === "Home") next = 0;
+  else if(e.key === "End") next = n - 1;
+  if(next === null) return;
+  e.preventDefault(); selectTab(TABS[next], true);
+});
+window.addEventListener("hashchange", function(){selectTab(location.hash.slice(1));});
+function setCount(name, n, said, alert){
+  var c = $("count-" + name); c.textContent = String(n); c.className = alert ? "count alert" : "count";
+  $("sr-" + name).textContent = ", " + said;
+}
+var NOT_REVIEWED = ["due", "waiting (settle)", "baseline (not reviewed)", "failed at head", "review requested", "review running"];
+function renderCounts(){
+  var mine = (state.my_mrs || []).filter(function(m){return NOT_REVIEWED.indexOf(m.status) >= 0;}).length;
+  setCount("mrs", mine, plural(mine, "MR", "MRs") + " not reviewed at head");
+  // a failed or stalled review still needs you unless it was retried or one of its MRs was reviewed again since
+  var newest = {}, running = 0, broken = 0;
+  state.reviews.forEach(function(r){Object.keys(heads(r)).forEach(function(ref){if(!(ref in newest) || r.id > newest[ref]) newest[ref] = r.id;});});
+  state.reviews.forEach(function(r){
+    if(r.status === "running") running++;
+    if((r.status === "failed" || r.status === "stalled") && !r.retry_requested_at &&
+       !Object.keys(heads(r)).some(function(ref){return newest[ref] > r.id;})) broken++;
+  });
+  if(running + broken) setCount("reviews", running + broken, (running + broken) + " running or failed", broken > 0);
+  else setCount("reviews", state.reviews.length, plural(state.reviews.length, "review", "reviews"));
+  var open = state.comments.filter(function(c){return c.posted_at && c.outcome === "open";}).length;
+  setCount("comments", open, open + " open");
+  var live = state.lessons.filter(function(l){return !l.undone_at;}).length;
+  setCount("learning", live, plural(live, "auto lesson", "auto lessons"));
+}
+
+// ---- schedule: the bar fills from the last review-tick start to the next one; redrawn every second from the
+// server's epoch values (same machine, so the clocks agree)
+var checking = null; // {from: the review tick start seen when Check GitLab now or Save was pressed, until: ms}
+function startChecking(){
+  var r = state && state.schedule && state.schedule.review;
+  checking = {from: r ? r.last_started_at : null, until: Date.now() + 120000};
+  renderSchedule();
+}
+function mss(s){s = Math.max(0, Math.ceil(s)); var m = Math.floor(s / 60), r = s % 60; return m + ":" + (r < 10 ? "0" : "") + r;}
+function renderSchedule(){
+  var text = $("sched-text"), bar = $("pbar"), fill = $("pfill"), learnLine = $("sched-learn");
+  var sc = state && !staleSince ? state.schedule : null, now = Date.now() / 1000;
+  var r = sc && sc.review, l = sc && sc.learn;
+  // Check GitLab now (or Save) shows "Checking" until a poll brings a tick that started after the press
+  if(checking && ((r && r.last_started_at !== checking.from) || Date.now() > checking.until)) checking = null;
+  // a loop that missed two checks in a row, or one stuck in a cycle past the review timeout, is reported, not swept
+  var dead = !!(sc && r && r.last_started_at && (
+    (!r.running && r.next_at && now - r.next_at > 2 * sc.tick_s) ||
+    (r.running && now - r.last_started_at > sc.tick_s + (sc.review_timeout_s || 1800))));
+  var busy = !dead && !!(r && (r.running || checking || (r.next_at && r.next_at <= now)));
+  bar.classList.toggle("busy", busy);
+  text.classList.toggle("t-rose", dead);
+  if(!sc){
+    text.textContent = staleSince ? "Schedule unknown while the service does not answer." : "Loading the schedule.";
+    fill.style.width = "0"; bar.removeAttribute("aria-valuenow"); learnLine.textContent = ""; return;
+  }
+  if(dead){
+    text.textContent = "No GitLab check since " + new Date(r.last_started_at * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+    fill.style.width = "0"; bar.removeAttribute("aria-valuenow");
+  } else if(busy){
+    text.textContent = "Checking GitLab…"; fill.style.width = ""; bar.removeAttribute("aria-valuenow");
+  } else if(r.next_at && r.last_started_at){
+    var span = r.next_at - r.last_started_at, pct = span > 0 ? Math.min(100, Math.max(0, 100 * (now - r.last_started_at) / span)) : 100;
+    text.textContent = "Next GitLab check in " + mss(r.next_at - now);
+    fill.style.width = pct.toFixed(1) + "%"; bar.setAttribute("aria-valuenow", String(Math.round(pct)));
+  } else {
+    text.textContent = "No GitLab check scheduled yet."; fill.style.width = "0"; bar.removeAttribute("aria-valuenow");
+  }
+  if(l && l.running) learnLine.textContent = "Learning now…";
+  else if(l && l.next_at) learnLine.textContent = l.next_at > now ? "Learning next in " + mss(l.next_at - now) : "Learning starts now…";
+  else learnLine.textContent = "Learning not scheduled yet.";
+}
+
+// ---- settings: an inline panel above the tabs; its selects are filled when it opens, never by a poll
+var TICK_CHOICES = [1, 2, 5, 10, 15, 30], SETTLE_CHOICES = [0, 2, 5, 10, 20]; // minutes, as the service allows
+function fillMinutes(id, choices, cur, dflt){
+  var s = $(id); s.textContent = "";
+  choices.forEach(function(m){
+    var o = el("option", (m === 0 ? "No wait" : m + " min") + (m * 60 === dflt ? " (default)" : ""));
+    o.value = String(m * 60); s.appendChild(o);
+  });
+  s.value = String(choices.indexOf(cur / 60) >= 0 ? cur : dflt);
+}
+function openSettings(open){
+  $("settings").hidden = !open; $("settings-toggle").setAttribute("aria-expanded", open ? "true" : "false");
+  if(!open) return;
+  var sc = (state && state.schedule) || {};
+  fillMinutes("s-tick", TICK_CHOICES, sc.tick_s, 300);
+  fillMinutes("s-settle", SETTLE_CHOICES, sc.settle_s, 600);
+  $("s-msg").textContent = "";
+}
+$("settings-toggle").onclick = function(){openSettings($("settings").hidden);};
+$("s-save").onclick = function(){
+  var save = this, msg = $("s-msg"), body = {tick_s: parseInt($("s-tick").value, 10), settle_s: parseInt($("s-settle").value, 10)};
+  save.disabled = true; // one request at a time
+  msg.textContent = "Saving."; msg.className = "note";
+  fetch("/api/settings", {method: "POST", headers: {"X-MR-Review": "1", "Content-Type": "application/json"}, body: JSON.stringify(body)})
+    .then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {ok: r.ok, j: j};});})
+    .then(function(x){
+      if(!x.ok){msg.textContent = (x.j && x.j.error) || "request failed"; msg.className = "err"; return;}
+      msg.textContent = "Saved"; msg.className = "note";
+      if(x.j && x.j.changed) startChecking(); // the service wakes the review loop only when a value changed
+      return load();
+    })
+    .catch(function(e){msg.textContent = "request failed: " + e; msg.className = "err";})
+    .then(function(){save.disabled = false;});
+};
+
+// ---- service state: one sentence, a rose banner only when paused or stale
+function renderBanner(){
+  var b = $("banner"); b.textContent = "";
+  if(staleSince){
+    var s = el("div", null, "banner"); s.setAttribute("role", "alert");
+    s.appendChild(el("p", "The service stopped answering at " + staleSince.toLocaleTimeString() +
+      (loadError ? " (" + loadError + ")" : "") + ". This page shows the last data it got and keeps retrying every 15 seconds."));
+    b.appendChild(s);
+  }
+  var r = state && state.paused_reason; if(!r) return;
+  var d = el("div", null, "banner"), p = el("p"), cmd = null; d.setAttribute("role", "alert");
+  if(r === "token"){
+    p.textContent = "GitLab token expired — run: "; cmd = TOKEN_CMD;
+  } else if(r === "write-token"){
+    p.textContent = "GitLab write token expired — run: "; cmd = TOKEN_CMD;
+  } else if(r === "write-keychain"){
+    p.textContent = "Keychain denied access to the GitLab write token — unlock the login Keychain / click Always Allow";
+  } else if(r === "keychain"){
+    p.textContent = "Keychain locked or access denied — unlock the login Keychain / click Always Allow";
+  } else p.textContent = "Service paused: " + r;
+  d.appendChild(p);
+  if(cmd){
+    var row = el("div", null, "cmd"); row.appendChild(el("code", cmd)); // user-select: all, one click selects it
+    d.appendChild(row);
+  }
+  b.appendChild(d);
+}
+function renderStatus(){
+  var s = $("status"); s.textContent = "";
+  function say(text, cls, title){var t = el("span", text + " ", cls); if(title) t.title = title; s.appendChild(t); return t;}
+  var mine = state.my_mrs || [];
+  if(state.paused_reason) say("Paused, see below.", "bad");
+  say("Watching " + plural(mine.length, "MR", "MRs") + ".");
+  var rv = state.last_runs.review, ln = state.last_runs.learn;
+  say(rv ? "Last check " + ago(rv.finished_at || rv.started_at) + "." : "No check has run yet.", null, rv && (rv.error || rv.result));
+  if(rv && rv.error) say("It failed.", "bad", rv.error);
+  say(ln ? "Learning ran " + ago(ln.finished_at || ln.started_at) + "." : "Learning has not run yet.", null, ln && (ln.error || ln.result));
+  if(ln && ln.error) say("It failed.", "bad", ln.error);
+  if(state.queue.length) say(plural(state.queue.length, "review", "reviews") + " queued or running.");
+  var blocked = (state.last_review_tick && state.last_review_tick.blocked) || [];
+  if(blocked.length) say("GitLab lookups failed for " + blocked.join(", ") + "; they retry on the next check.", "bad");
+}
+
+// ---- Your MRs: one lane per MR through pushed, settled, reviewing, posted, outcome
+var STEPS = ["pushed", "settled", "reviewing", "posted", "outcome"];
+var LANES = {
+  "waiting (settle)":        {tone: "amber",   step: 0},
+  "due":                     {tone: "amber",   step: 1},
+  "review requested":        {tone: "indigo",  step: 1},
+  "baseline (not reviewed)": {tone: "slate",   step: 1},
+  "review running":          {tone: "indigo",  step: 2, pulse: true},
+  "failed at head":          {tone: "rose",    step: 2, label: "failed"},
+  "reviewed at head":        {tone: "emerald", step: 3}
+};
+// What authors did with the comments posted at this MR's head. No word while none is posted or all are still open:
+// the lane then stops at "posted" (a hand review posts no bot comments).
+function outcomeOf(m){
+  var n = {accepted: 0, rejected: 0, answered: 0, ignored: 0, open: 0}, total = 0;
+  state.comments.forEach(function(c){
+    if(c.project !== m.project || c.iid !== m.iid || !c.posted_at || !m.head) return;
+    if(String(c.posted_head || "").indexOf(m.head) !== 0) return;
+    total++; if(c.outcome in n) n[c.outcome]++;
+  });
+  if(!total) return null;
+  var parts = Object.keys(n).filter(function(k){return n[k];}).map(function(k){return n[k] + " " + k;});
+  var summary = plural(total, "comment", "comments") + ": " + parts.join(", ");
+  if(n.rejected) return {word: "rejected", tone: "rose", summary: summary};
+  if(n.accepted) return {word: "accepted", tone: "emerald", summary: summary};
+  if(n.answered) return {word: "answered", tone: "emerald", summary: summary};
+  if(n.open) return {word: null, tone: "emerald", summary: summary};
+  return {word: "ignored", tone: "slate", summary: summary};
+}
+// "reviews in N min" for a lane waiting out the settle window (head_seen_at is the set's newest head): the review
+// starts at the first GitLab check once the window has ended, so round the window's end up to a scheduled check
+function settleLeft(m){
+  if(typeof m.head_seen_at !== "number" || typeof m.settle_s !== "number") return null;
+  var start = m.head_seen_at + m.settle_s, sc = state.schedule, r = sc && sc.review;
+  if(r && r.next_at && sc.tick_s)
+    start = start <= r.next_at ? r.next_at : r.next_at + Math.ceil((start - r.next_at) / sc.tick_s) * sc.tick_s;
+  var left = start - Date.now() / 1000;
+  return left > 0 ? "reviews in " + Math.max(1, Math.ceil(left / 60)) + " min" : "reviews on the next check";
+}
+function stepper(lane, outcome){
+  var ol = el("ol", null, "steps"); ol.setAttribute("aria-label", "Review lifecycle");
+  var cur = outcome && outcome.word ? 4 : lane.step;
+  STEPS.forEach(function(name, i){
+    var li = el("li", null, "step"), label = name;
+    if(i < cur) li.classList.add("done");
+    if(i === cur){
+      li.classList.add("cur"); li.setAttribute("aria-current", "step");
+      if(lane.pulse) li.classList.add("pulse");
+      if(lane.label) label = lane.label;
+      if(i === 4) label = outcome.word;
+    }
+    if(outcome && (i === 3 || i === 4)) li.title = outcome.summary;
+    li.appendChild(el("span", null, "dot")); li.appendChild(el("span", label));
+    ol.appendChild(li);
+  });
+  return ol;
+}
+function renderMyMrs(){
+  var c = $("checknow"); c.textContent = "";
+  var cn = el("div", null, "act");
+  cn.appendChild(btn("Check GitLab now", "checknow", function(){
+    // a refused or failed request ends "Checking GitLab…" at once; post() shows its error beside the button
+    startChecking(); post("/api/check-now", {}, "checknow").then(function(ok){if(!ok){checking = null; renderSchedule();}});
+  }));
+  c.appendChild(cn);
+  var box = $("my-mrs"); box.textContent = "";
+  var mine = state.my_mrs || [], waiting = mine.filter(function(m){return NOT_REVIEWED.indexOf(m.status) >= 0;}).length;
+  $("mrs-summary").textContent = mine.length ? plural(waiting, "MR", "MRs") + " not reviewed at head, " +
+    (mine.length - waiting) + " reviewed." : "";
+  if(!mine.length){
+    var every = Math.round(((state.schedule && state.schedule.tick_s) || 300) / 60);
+    box.appendChild(el("p", "No MRs waiting on you. New ones show up within " + plural(every, "minute", "minutes") +
+      ", or press Check GitLab now.", "empty"));
+    return;
+  }
+  mine.forEach(function(m){
+    var lane = LANES[m.status] || {tone: "slate", step: -1}, outcome = m.status === "reviewed at head" ? outcomeOf(m) : null;
+    var tone = outcome && outcome.word ? outcome.tone : lane.tone;
+    var row = el("div", null, "lane " + tone), u = safeUrl(m.web_url);
+    row.appendChild(el("div", null, "rail"));
+    var info = el("div", null, "lane-info"), top = el("div", null, "lane-ref");
+    top.appendChild(refLink(m.ref, u));
+    if(m.head) top.appendChild(el("span", "at " + m.head, "mono mute"));
+    info.appendChild(top);
+    info.appendChild(el("div", m.title || "", "lane-title"));
+    var meta = el("div", null, "lane-meta");
+    meta.appendChild(el("span", cap(m.status), "st"));
+    if(m.status === "waiting (settle)"){var left = settleLeft(m); if(left) meta.appendChild(el("span", left));}
+    if(outcome) meta.appendChild(el("span", outcome.summary, "mute"));
+    if(m.author) meta.appendChild(el("span", "by " + m.author, "mute"));
+    info.appendChild(meta);
+    row.appendChild(info);
+    var track = el("div", null, "track");
+    track.appendChild(stepper(lane, outcome));
+    var key = "reviewnow" + m.ref;
+    if(!m.requested) delete notes[key]; // started or dropped: "starting"/"queued" is stale
+    // shown for due, waiting (settle), failed at head, review requested and "baseline (not reviewed)"
+    if(m.status !== "review running" && m.status !== "reviewed at head"){
+      var act = el("div", null, "act");
+      act.appendChild(btn("Review now", key, function(){post("/api/review-now", {project: m.project, iid: m.iid}, key);}, "primary"));
+      track.appendChild(act);
+    }
+    row.appendChild(track);
+    box.appendChild(row);
+  });
+}
+
+// ---- Reviews
+var VERDICTS = {none: ["No issues", "emerald"], needs_changes: ["Needs changes", "amber"], critical: ["Critical", "rose"]};
+var STATUSES = {failed: ["Failed", "rose"], stalled: ["Stalled", "rose"], running: ["Running", "indigo"], queued: ["Queued", "indigo"],
+                "skipped-closed": ["Skipped, MR closed", "slate"], "skipped-head-moved": ["Skipped, head moved", "slate"],
+                baseline: ["Baseline", "slate"]};
+function result(r){
+  if(r.status === "done") return VERDICTS[r.verdict] || [r.verdict ? cap(r.verdict) : "Done", "emerald"];
+  return STATUSES[r.status] || [cap(r.status), "slate"];
+}
+function renderReviews(){
+  var box = $("reviews"); box.textContent = "";
+  if(!state.reviews.length){
+    box.appendChild(el("p", "No reviews yet. The first one starts once an MR waiting on you has settled, or when you press Review now on Your MRs.", "empty"));
+    return;
+  }
+  var posted = {}, latest = {}, bad = {};
+  state.comments.forEach(function(c){
+    if(c.posted_at) posted[c.review_id] = (posted[c.review_id] || 0) + 1;
+    if(c.posted_at && (c.severity === "blocker" || c.severity === "major")){
+      if(bad[c.review_id] !== "blocker") bad[c.review_id] = c.severity;
+    }
+  });
+  state.reviews.forEach(function(r){Object.keys(heads(r)).forEach(function(ref){if(!(ref in latest) || r.id > latest[ref]) latest[ref] = r.id;});});
+  state.reviews.forEach(function(r){
+    var row = el("div", null, "row rrow"), h = heads(r), refs = Object.keys(h), titles = r.titles || {};
+    var main = el("div");
+    refs.forEach(function(ref){
+      var d = el("div", null, "mr"); d.appendChild(refLink(ref));
+      if(h[ref]) d.appendChild(el("span", short(h[ref]), "mono mute"));
+      if(titles[ref]) d.appendChild(el("span", titles[ref], "title"));
+      main.appendChild(d);
+    });
+    if(!refs.length) main.appendChild(el("div", "No MRs recorded", "mute"));
+    var meta = el("div", null, "meta"), res = result(r);
+    meta.appendChild(dotword(res[0], res[1]));
+    meta.appendChild(el("span", plural(posted[r.id] || 0, "comment", "comments")));
+    meta.appendChild(el("span", r.started_at ? "started " + ago(r.started_at) : "not started"));
+    if(r.finished_at) meta.appendChild(el("span", "finished " + ago(r.finished_at)));
+    meta.appendChild(el("span", "review #" + r.id + ", " + r.kind));
+    main.appendChild(meta);
+    if(r.error){var e = el("span", r.error, "errline"); e.title = r.error; main.appendChild(e);}
+    row.appendChild(main);
+    var act = el("div", null, "act");
+    if(r.herdr_tab) act.appendChild(btn("Open tab", "focus" + r.id, function(){post("/api/focus", {review_id: r.id}, "focus" + r.id);}));
+    else act.appendChild(el("span", "headless", "mute note"));
+    if(r.status === "stalled" || r.status === "failed")
+      act.appendChild(btn("Retry", "retry" + r.id, function(){post("/api/retry", {review_id: r.id}, "retry" + r.id);}));
+    if(r.status === "done") refs.forEach(function(ref){
+      var i = ref.lastIndexOf("!"), project = ref.slice(0, i), iid = parseInt(ref.slice(i + 1), 10);
+      if(i < 1 || isNaN(iid) || latest[ref] !== r.id) return;
+      var key = "approve" + r.id + ref;
+      if(bad[r.id]){act.appendChild(el("span", "Approval blocked: " + bad[r.id] + " posted", "note")); return;}
+      var ab = btn("Approve " + ref.slice(i), key, function(){
+        if(!confirm("Approve " + ref + " on GitLab as you?")) return;
+        post("/api/approve", {project: project, iid: iid}, key);
+      }, "primary");
+      ab.firstChild.title = "Approve " + ref + " on GitLab";
+      act.appendChild(ab);
+    });
+    row.appendChild(act);
+    box.appendChild(row);
+  });
+}
+
+// ---- Comments and outcomes
+var OUTCOME_TONE = {accepted: "emerald", answered: "emerald", rejected: "rose", open: "amber", ignored: "slate"};
+function uniq(list){var o = {}; list.forEach(function(x){if(x !== null && x !== undefined && x !== "") o[x] = 1;}); return Object.keys(o).sort();}
+function fillSelect(id, label, values, key){
+  var s = $(id), cur = filters[key]; s.textContent = "";
+  var all = el("option", "All " + label); all.value = ""; s.appendChild(all);
+  values.forEach(function(v){var o = el("option", v); o.value = v; s.appendChild(o);});
+  s.value = values.indexOf(cur) >= 0 ? cur : ""; filters[key] = s.value;
+}
+function evidence(c){
+  var p = el("p", null, "evidence"); p.appendChild(el("span", "Outcome evidence", "label"));
+  p.appendChild(el("span", c.outcome_evidence)); return p;
+}
+function renderComments(){
+  fillSelect("f-project", "projects", uniq(state.comments.map(function(c){return c.project;})), "project");
+  fillSelect("f-rule", "rules", uniq(state.comments.map(function(c){return c.rule;})), "rule");
+  fillSelect("f-outcome", "outcomes", uniq(state.comments.map(function(c){return c.outcome;})), "outcome");
+  var box = $("comments"); box.textContent = "";
+  var rows = state.comments.filter(function(c){
+    return (!filters.project || c.project === filters.project) && (!filters.rule || c.rule === filters.rule) &&
+           (!filters.outcome || c.outcome === filters.outcome);
+  });
+  if(!rows.length){
+    box.appendChild(el("p", state.comments.length ? "No comments match these filters. Set them back to All to see every comment."
+                                                   : "No comments yet. They show up here once a review posts to GitLab.", "empty"));
+    return;
+  }
+  rows.forEach(function(c){
+    var row = el("div", null, "row"), ref = c.project + "!" + c.iid, u = mrUrl(ref);
+    var head = el("div", null, "chead");
+    head.appendChild(refLink(ref, u));
+    if(c.rule) head.appendChild(el("span", c.rule, "rule"));
+    if(c.severity) head.appendChild(el("span", c.severity, c.severity === "blocker" || c.severity === "major" ? "t-rose" : "mute"));
+    if(c.kind) head.appendChild(el("span", c.kind, "mute"));
+    head.appendChild(dotword(c.outcome, OUTCOME_TONE[c.outcome] || "slate"));
+    var t = c.posted_at && u && c.note_id ? link("Open thread", u + "#note_" + c.note_id) : el("span", c.posted_at ? "posted" : "not posted", "mute");
+    t.classList.add("thread"); head.appendChild(t);
+    row.appendChild(head);
+    if(c.body){
+      var open = !!expanded[c.id], fullId = "cfull" + c.id, key = "show" + c.id;
+      // the preview and the full text share one spot, so the button stays put when it toggles
+      var body = el("div", null, open ? "cbody open" : "cbody"), text = el("div", null, "ctext"), pv = el("p", c.body, "preview");
+      pv.hidden = open; text.appendChild(pv);
+      var full = el("div", null, "full"); full.id = fullId; full.hidden = !open;
+      full.appendChild(el("p", c.body, "text"));
+      if(c.outcome_evidence) full.appendChild(evidence(c));
+      text.appendChild(full);
+      body.appendChild(text);
+      var b = btn(open ? "Hide comment" : "Show comment", key, function(){expanded[c.id] = !expanded[c.id]; renderComments(); refocus(key);});
+      b.firstChild.setAttribute("aria-expanded", open ? "true" : "false");
+      b.firstChild.setAttribute("aria-controls", fullId);
+      body.appendChild(b);
+      row.appendChild(body);
+    } else if(c.outcome_evidence) row.appendChild(evidence(c));
+    box.appendChild(row);
+  });
+}
+
+// ---- What it learned
+var ACCEPTANCE = "accepted / (accepted + rejected + ignored)";
+function renderLearning(){
+  var tb = setHead($("rules"), ["Rule", "Project", ["Accepted", "num"], ["Rejected", "num"], ["Answered", "num"], ["Ignored", "num"], ["Open", "num"], "Acceptance"]);
+  tb.parentNode.querySelectorAll("th")[7].title = ACCEPTANCE;
+  if(!state.rule_stats.length) empty(tb, 8, "No outcomes yet. They fill in as authors reply to posted comments.");
+  state.rule_stats.forEach(function(r){
+    var tr = el("tr"), acc = r.accepted || 0, decided = acc + (r.rejected || 0) + (r.ignored || 0);
+    cell(tr, r.rule); cell(tr, r.project || "", "mute");
+    ["accepted", "rejected", "answered", "ignored", "open"].forEach(function(k){cell(tr, r[k] || 0, "num");});
+    var a = el("span", null, "nowrap");
+    if(decided){
+      var pct = Math.round(100 * acc / decided), bar = el("span", null, "bar"), fill = el("i");
+      fill.style.width = pct + "%"; bar.appendChild(fill); a.appendChild(bar); a.appendChild(el("span", pct + "%"));
+      a.title = ACCEPTANCE + " = " + acc + " / " + decided;
+    } else {a.textContent = "none decided"; a.className = "mute"; a.title = ACCEPTANCE;}
+    cell(tr, a);
+    tb.appendChild(tr);
+  });
+  var lb = setHead($("lessons"), ["Written", "File and heading", "Lesson", ["", "right"]]);
+  if(!state.lessons.length) return empty(lb, 4, "No auto lessons yet. Each one written from comment outcomes shows up here with an Undo button.");
+  state.lessons.forEach(function(l){
+    var tr = el("tr"), w = el("div", null, "nowrap");
+    w.appendChild(el("div", "#" + l.id)); w.appendChild(el("div", ago(l.written_at), "mute"));
+    cell(tr, w);
+    var fh = el("div"); fh.appendChild(el("div", l.file || "", "mono")); fh.appendChild(el("div", l.heading || "", "mute"));
+    cell(tr, fh);
+    cell(tr, l.text || "", "ev");
+    var act = el("div", null, "act");
+    if(l.undone_at) act.appendChild(el("span", "Undone " + ago(l.undone_at), "mute"));
+    else act.appendChild(btn("Undo", "undo" + l.id, function(){post("/api/undo", {lesson_id: l.id}, "undo" + l.id);}));
+    cell(tr, act, "right");
+    lb.appendChild(tr);
+  });
+}
+function refocus(key){
+  if(!key) return;
+  var all = document.querySelectorAll("[data-key]");
+  for(var i = 0; i < all.length; i++) if(all[i].getAttribute("data-key") === key){all[i].focus({preventScroll: true}); return;}
+}
+function render(){
+  renderSchedule();
+  if(!state){renderBanner(); return;}
+  var a = document.activeElement, focused = a && a.getAttribute ? a.getAttribute("data-key") : null;
+  renderStatus(); renderBanner(); renderCounts(); renderMyMrs(); renderReviews(); renderComments(); renderLearning();
+  refocus(focused);
+}
+function load(){
+  return fetch("/api/state").then(function(r){if(!r.ok) throw new Error("HTTP " + r.status); return r.json();})
+    .then(function(s){state = s; staleSince = null; loadError = null; render();})
+    .catch(function(e){
+      if(!staleSince) staleSince = new Date();
+      loadError = String((e && e.message) || e);
+      if(state) render(); else {$("status").textContent = "Can't reach the service yet."; renderBanner();}
+    });
+}
+[["f-project", "project"], ["f-rule", "rule"], ["f-outcome", "outcome"]].forEach(function(p){
+  $(p[0]).onchange = function(){filters[p[1]] = this.value; renderComments();};
+});
+selectTab(location.hash.slice(1));
+load(); setInterval(load, 15000); setInterval(renderSchedule, 1000);
+</script>
+</body>
+</html>

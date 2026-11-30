@@ -1,0 +1,20 @@
+"""Run one automatic review: the only thing Herdr or Popen executes (as `<python> run-review <id>`).
+
+The review runs as a sandboxed `claude -p` child holding the read-only token; its stream is shown readably here.
+After it exits, record checks the result and posts with the write token.
+
+usage: run-review <review_id> [--headless] [--no-record] [--print-argv]
+  --headless    output goes to a log file (the service's Popen path); same behaviour otherwise
+  --no-record   dry run: skip the record step, nothing is posted
+  --print-argv  print the claude argv, env keys and sandbox settings, run nothing
+"""
+import sys
+
+from mergewise.legacy import runner
+
+args = sys.argv[1:]
+flags = {a for a in args if a.startswith("--")}
+ids = [a for a in args if not a.startswith("--")]
+if len(ids) != 1 or not ids[0].isdigit() or flags - {"--headless", "--print-argv", "--no-record"}:
+    sys.exit(__doc__)
+sys.exit(runner.run_review(int(ids[0]), no_record="--no-record" in flags, print_argv="--print-argv" in flags))
