@@ -40,9 +40,7 @@ def violations(layer: str) -> list[str]:
         for line, name in _imports(path):
             top = name.split(".")[0]
             where = f"{path.relative_to(PKG)}:{line} imports {name}"
-            if top in FORBIDDEN_TOP:
-                out.append(where)
-            elif top == "mergewise" and not name.startswith(ALLOWED_INTERNAL[layer]):
+            if top in FORBIDDEN_TOP or top == "mergewise" and not name.startswith(ALLOWED_INTERNAL[layer]):
                 out.append(where)
     return out
 
