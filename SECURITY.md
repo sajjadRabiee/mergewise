@@ -18,6 +18,7 @@ the change request text may try to steer the reviewer.
 
 ## Reporting a vulnerability
 
-Please report privately through the repository's security advisory form ("Report a vulnerability") rather than a
-public issue. Include what you did, what happened, and the version (`mergewise --version`). You will get an answer
-within a week.
+Report security issues through GitHub's **private vulnerability reporting**: on the repository's **Security** tab,
+choose **Report a vulnerability**. Please do not open a public issue. Include what you did, what happened, and the
+version (`mergewise --version`), and leave out real tokens, private repo names and change-request content. You will
+get an answer within a week.
