@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW = "https://raw.githubusercontent.com/sajjadRabiee/mergewise/main/"
 BLOB = "https://github.com/sajjadRabiee/mergewise/blob/main/"
 README_URL = "https://github.com/sajjadRabiee/mergewise#"
+PYPI_BADGE = "https://img.shields.io/pypi/v/mergewise"
+LIVE_BADGES = ("https://github.com/sajjadRabiee/mergewise/actions/workflows/", PYPI_BADGE)
 
 
 def _pyproject() -> dict:
@@ -43,7 +45,7 @@ def test_the_long_description_has_no_relative_image_or_link():
 
 def test_images_are_raw_files_that_exist():
     for url in _images(long_description()):
-        if "/actions/workflows/" in url:  # the live CI badge
+        if url.startswith(LIVE_BADGES):  # live status that a committed file cannot show
             continue
         assert url.startswith(RAW), url
         assert (ROOT / url.removeprefix(RAW)).is_file(), url
@@ -76,3 +78,17 @@ def test_no_license_classifier_next_to_the_license_expression():
     project = _pyproject()["project"]
     assert project["license"] == "MIT"
     assert not [c for c in project["classifiers"] if c.startswith("License ::")]
+
+
+def test_the_readme_installs_the_release_from_pypi_and_shows_its_version():
+    readme = (ROOT / "README.md").read_text()
+    assert f'<a href="https://pypi.org/project/mergewise/"><img src="{PYPI_BADGE}' in readme
+    quick = readme[readme.index("## Quick start"):readme.index("## How it works")]
+    assert "\npipx install mergewise\n" in quick and "uv tool install mergewise" in quick
+    assert "--pre" not in quick and "not on PyPI" not in quick and "3.12" in quick
+
+
+def test_the_site_installs_the_release_from_pypi():
+    page = (ROOT / "site" / "index.html").read_text()
+    assert "<code>pipx install mergewise</code>" in page and "<code>uv tool install mergewise</code>" in page
+    assert "not on PyPI" not in page and "git+https://github.com/sajjadRabiee/mergewise.git" in page

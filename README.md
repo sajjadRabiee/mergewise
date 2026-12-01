@@ -5,6 +5,7 @@
 <p align="center"><b>Your review requests, reviewed by Claude Code before you open them: checked, sandboxed, and learning from your team.</b></p>
 
 <p align="center">
+  <a href="https://pypi.org/project/mergewise/"><img src="https://img.shields.io/pypi/v/mergewise?label=pypi&labelColor=26323e&color=f3d34a" alt="PyPI version"></a>
   <a href="https://github.com/sajjadRabiee/mergewise/actions/workflows/ci.yml"><img src="https://github.com/sajjadRabiee/mergewise/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="docs/images/badge-license.svg" alt="License: MIT"></a>
   <a href="pyproject.toml"><img src="docs/images/badge-python.svg" alt="Python 3.12+"></a>
@@ -64,9 +65,9 @@ behind ports, and adapters for the hosts, the reviewer, SQLite, the keyring and 
 You need Python 3.12 or newer, [Claude Code](https://claude.com/claude-code) (`claude` on your PATH), and git.
 
 ```bash
-# 1. Install (only pre-releases so far, hence --pre / --prerelease)
-pipx install --pip-args=--pre mergewise
-#    or: uv tool install --prerelease=allow mergewise
+# 1. Install (mergewise is an alpha; it needs Python 3.12 or newer)
+pipx install mergewise
+#    or: uv tool install mergewise
 #    or the latest main: pipx install git+https://github.com/sajjadRabiee/mergewise.git
 
 # 2. Write config.toml and the API token
