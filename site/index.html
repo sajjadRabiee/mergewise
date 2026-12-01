@@ -41,7 +41,10 @@
 <section class="hero" id="top" aria-labelledby="hero-title">
   <div class="wrap">
     <div>
-      <img class="hero-icon" src="icon.svg" alt="The mergewise icon: a merge glyph whose incoming branch ends in a yellow node with a check mark" width="88" height="88">
+      <div class="hero-brand">
+        <img class="hero-icon" src="icon.svg" alt="" width="72" height="72">
+        <p class="hero-name">merge<span>wise</span></p>
+      </div>
       <h1 id="hero-title">Automatic code review that learns from how your team replies.</h1>
       <p class="lede">mergewise reviews the GitLab merge requests and GitHub pull requests you are asked to review. It waits until the author stops pushing, reviews the change with Claude Code in a read-only sandbox, checks every finding before it is posted, and learns from how people reply.</p>
       <div class="actions">
@@ -132,7 +135,7 @@
           <h3>Cross-repo sets</h3>
           <p>Change requests in several repos that share a branch name, a ticket key like <code>ABC-123</code> or a link are reviewed together, as one change, so the API change and its client are read side by side.</p>
           <div class="ex">
-            <div class="linked" aria-label="Two linked change requests reviewed as one set">
+            <div class="linked" role="group" aria-label="Two linked change requests reviewed as one set">
               <div><span class="t">Add rate limits to the export endpoint</span> <span class="ref">acme/api!12</span></div>
               <div><span class="t">Show the rate limit in the export dialog</span> <span class="ref">acme/web!31</span></div>
             </div>
@@ -151,7 +154,7 @@
     </div>
     <div class="shots">
       <figure class="shot shot-wide">
-        <a href="images/overview-light.webp">
+        <a href="images/overview-light.webp" data-dark-href="images/overview-dark.webp">
           <picture>
             <source srcset="images/overview-dark.webp" media="(prefers-color-scheme: dark)">
             <img src="images/overview-light.webp" width="1280" height="941" loading="lazy" decoding="async"

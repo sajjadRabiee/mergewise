@@ -1,4 +1,16 @@
-// Copy buttons for the command blocks. Nothing else runs on this page.
+// Copy buttons for the command blocks, and the dark overview at full size in dark mode.
+(function () {
+  var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  function sync() {
+    document.querySelectorAll("a[data-dark-href]").forEach(function (a) {
+      if (!a.dataset.lightHref) a.dataset.lightHref = a.getAttribute("href");
+      a.setAttribute("href", dark && dark.matches ? a.dataset.darkHref : a.dataset.lightHref);
+    });
+  }
+  sync();
+  if (dark && dark.addEventListener) dark.addEventListener("change", sync);
+})();
+
 (function () {
   if (!navigator.clipboard || !window.isSecureContext) return;
   document.querySelectorAll(".code").forEach(function (block) {
