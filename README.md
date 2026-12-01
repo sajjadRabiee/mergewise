@@ -64,9 +64,10 @@ behind ports, and adapters for the hosts, the reviewer, SQLite, the keyring and 
 You need Python 3.12 or newer, [Claude Code](https://claude.com/claude-code) (`claude` on your PATH), and git.
 
 ```bash
-# 1. Install (not on PyPI yet: install from the repository)
-pipx install git+https://github.com/sajjadRabiee/mergewise.git
-#    or: uv tool install git+https://github.com/sajjadRabiee/mergewise.git
+# 1. Install (only pre-releases so far, hence --pre / --prerelease)
+pipx install --pip-args=--pre mergewise
+#    or: uv tool install --prerelease=allow mergewise
+#    or the latest main: pipx install git+https://github.com/sajjadRabiee/mergewise.git
 
 # 2. Write config.toml and the API token
 mergewise init

@@ -71,6 +71,12 @@ realistic.
   forward with a new commit.
 - If a tool helped write the change, say so with a `Co-Authored-By:` trailer.
 
+## Releases
+
+Maintainers release by setting `__version__` in `src/mergewise/__init__.py` (the only place it lives), merging that
+to `main`, and pushing the tag `v<version>`. `.github/workflows/release.yml` then tests, builds, checks that the tag
+matches the version, and publishes to PyPI through Trusted Publishing; no token is stored anywhere.
+
 ## Pull requests
 
 Fill in the pull request template: what changes, why, how you tested it, and the scrub checklist. Keep each pull
