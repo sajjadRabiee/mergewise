@@ -1,17 +1,21 @@
 [project]
 name = "mergewise"
-version = "0.1.0.dev0"
+dynamic = ["version", "readme"]
 description = "Automatic, learning code review for GitHub pull requests and GitLab merge requests, driven by Claude Code."
-readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "mergewise contributors" }]
+keywords = ["code review", "claude", "claude code", "gitlab", "github", "merge request", "pull request", "ai", "llm"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Topic :: Software Development :: Quality Assurance",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
 ]
@@ -21,6 +25,12 @@ dependencies = [
     "tomli-w>=1.0",
     "pyyaml>=6.0",
 ]
+
+[project.urls]
+Homepage = "https://sajjadrabiee.github.io/mergewise/"
+Repository = "https://github.com/sajjadRabiee/mergewise"
+Issues = "https://github.com/sajjadRabiee/mergewise/issues"
+Documentation = "https://github.com/sajjadRabiee/mergewise#readme"
 
 [project.scripts]
 mergewise = "mergewise.adapters.cli.__main__:main"
@@ -34,8 +44,42 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/mergewise/__init__.py"
+
+# The PyPI long description is the README with every relative image and link made absolute (PyPI cannot resolve
+# repository paths). The README on GitHub stays relative. tests/test_packaging.py applies these offline.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]  # <img src="docs/..."> -> the raw file
+pattern = '(<img[^>]* src=")(?!https?://)([^"]+)"'
+replacement = '\1https://raw.githubusercontent.com/sajjadRabiee/mergewise/main/\2"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]  # ![alt](docs/...) -> the raw file
+pattern = '(!\[[^\]]*\]\()(?!https?://)([^)\s]+)\)'
+replacement = '\1https://raw.githubusercontent.com/sajjadRabiee/mergewise/main/\2)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]  # <a href="#x"> and [text](#x) -> the README on GitHub
+pattern = '(href="|\]\()#'
+replacement = '\1https://github.com/sajjadRabiee/mergewise#'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]  # <a href="LICENSE"> -> the file on GitHub
+pattern = '(<a[^>]* href=")(?!https?://|mailto:)([^"]+)"'
+replacement = '\1https://github.com/sajjadRabiee/mergewise/blob/main/\2"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]  # [text](CONTRIBUTING.md) -> the file on GitHub
+pattern = '((?<!!)\[[^\]]*\]\()(?!https?://|mailto:)([^)\s]+)\)'
+replacement = '\1https://github.com/sajjadRabiee/mergewise/blob/main/\2)'
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "api/openapi.yaml", "LICENSE", "README.md", "pyproject.toml"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mergewise"]
