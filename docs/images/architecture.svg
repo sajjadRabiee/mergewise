@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 624" width="960" height="624" role="img" aria-labelledby="t d">
+  <title id="t">mergewise architecture</title>
+  <desc id="d">Three clients (the mergewise CLI, the web dashboard and the Herdr mod) talk to one local mergewise service
+    through its HTTP API. The service holds the use cases, a SQLite database and the GitLab and GitHub adapters,
+    which post with the write token. It starts a Claude Code reviewer in a sandbox that holds only the read token.</desc>
+  <style>
+    .card { fill: #edf0f3; stroke: #d2d9e0; }
+    .box { fill: #f9fafb; stroke: #d2d9e0; }
+    .sunk { fill: #e3e8ed; stroke: #d2d9e0; }
+    .frame { fill: none; stroke: #7b8794; stroke-dasharray: 6 5; }
+    .mark { fill: #f3d34a; }
+    .mark-line { fill: none; stroke: #d9b625; }
+    .h { fill: #17212b; font: 600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .hl { fill: #17212b; font: 700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .s { fill: #4d5b69; font: 400 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .k { fill: #4d5b69; font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; letter-spacing: .08em; }
+    .m { fill: #4d5b69; font: 400 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .on-mark { fill: #1d1a08; }
+    .wire { fill: none; stroke: #4d5b69; stroke-width: 1.6; }
+    .head { fill: #4d5b69; }
+    .tok-r { fill: none; stroke: #2f5bd3; stroke-width: 2; }
+    .tok-r-head { fill: #2f5bd3; }
+    .tok-w { fill: none; stroke: #b8581a; stroke-width: 2; }
+    .tok-w-head { fill: #b8581a; }
+    .r { fill: #2f5bd3; font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .w { fill: #b8581a; font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    @media (prefers-color-scheme: dark) {
+      .card { fill: #131a21; stroke: #2a3541; }
+      .box { fill: #1a232c; stroke: #2a3541; }
+      .sunk { fill: #0f151b; stroke: #2a3541; }
+      .frame { stroke: #74818e; }
+      .mark { fill: #e9c93c; }
+      .mark-line { stroke: #e9c93c; }
+      .h, .hl { fill: #e4e9ee; }
+      .s, .k, .m { fill: #a3afbb; }
+      .wire { stroke: #a3afbb; }
+      .head { fill: #a3afbb; }
+      .tok-r { stroke: #7c9cf2; }
+      .tok-r-head, .r { fill: #7c9cf2; }
+      .tok-w { stroke: #ec9455; }
+      .tok-w-head, .w { fill: #ec9455; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="head" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="tok-r-head" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+    <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="tok-w-head" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+  </defs>
+
+  <rect class="card" x="0.5" y="0.5" width="959" height="623" rx="18"/>
+
+  <!-- clients -->
+  <text class="k" x="40" y="38">CLIENTS</text>
+  <rect class="box" x="40" y="50" width="150" height="56" rx="10"/>
+  <text class="h" x="56" y="74">CLI</text>
+  <text class="m" x="56" y="94">mergewise …</text>
+  <rect class="box" x="210" y="50" width="150" height="56" rx="10"/>
+  <text class="h" x="226" y="74">Dashboard</text>
+  <text class="s" x="226" y="94">web UI, served at /</text>
+  <rect class="box" x="380" y="50" width="150" height="56" rx="10"/>
+  <text class="h" x="396" y="74">Herdr mod</text>
+  <text class="s" x="396" y="94">panel and actions</text>
+  <path class="wire" d="M115 106 V150" marker-end="url(#a)"/>
+  <path class="wire" d="M285 106 V150" marker-end="url(#a)"/>
+  <path class="wire" d="M455 106 V150" marker-end="url(#a)"/>
+
+  <!-- the service -->
+  <rect class="frame" x="24" y="134" width="568" height="380" rx="16"/>
+  <text class="k" x="40" y="536">ONE LOCAL SERVICE PER USER, ON 127.0.0.1</text>
+  <rect class="sunk" x="40" y="152" width="536" height="52" rx="10"/>
+  <text class="h" x="56" y="175">HTTP API</text>
+  <text class="m" x="132" y="175">/api/v1</text>
+  <text class="s" x="56" y="194">127.0.0.1 only · Host check · bearer token · OpenAPI contract</text>
+
+  <rect class="box" x="236" y="222" width="340" height="128" rx="10"/>
+  <text class="h" x="252" y="248">Use cases</text>
+  <text class="s" x="252" y="272">poll your review requests, wait until they settle</text>
+  <text class="s" x="252" y="292">run the review, check every result</text>
+  <text class="s" x="252" y="312">post it, approve or undo on request</text>
+  <text class="s" x="252" y="332">learn from the replies</text>
+
+  <!-- SQLite cylinder -->
+  <path class="box" d="M40 238 a88 14 0 0 1 176 0 V336 a88 14 0 0 1 -176 0 Z"/>
+  <path class="wire" d="M40 238 a88 14 0 0 0 176 0" style="stroke-width:1"/>
+  <text class="h" x="128" y="282" text-anchor="middle">SQLite</text>
+  <text class="s" x="128" y="302" text-anchor="middle">reviews · events</text>
+  <text class="s" x="128" y="320" text-anchor="middle">lessons · settings</text>
+
+  <rect class="box" x="40" y="368" width="536" height="130" rx="10"/>
+  <text class="h" x="56" y="394">CodeHost adapters</text>
+  <text class="s" x="200" y="394">tokens from the OS keyring (or env)</text>
+  <rect class="sunk" x="56" y="410" width="248" height="72" rx="8"/>
+  <text class="h" x="72" y="436">GitLab</text>
+  <text class="s" x="72" y="458">gitlab.com or self-hosted</text>
+  <rect class="sunk" x="312" y="410" width="248" height="72" rx="8"/>
+  <text class="h" x="328" y="436">GitHub</text>
+  <text class="s" x="328" y="458">github.com or Enterprise Server</text>
+
+  <!-- the reviewer -->
+  <text class="k" x="676" y="38">SANDBOXED REVIEWER</text>
+  <rect class="mark" x="676" y="50" width="260" height="6" rx="3"/>
+  <rect class="box" x="676" y="62" width="260" height="244" rx="12"/>
+  <rect class="mark-line" x="676.75" y="62.75" width="258.5" height="242.5" rx="11.5" style="stroke-width:1.5"/>
+  <text class="hl" x="694" y="92">Claude Code reviewer</text>
+  <text class="s" x="694" y="114">one run per review, sandboxed</text>
+  <text class="s" x="694" y="146">• holds only the read token, in its env</text>
+  <text class="s" x="694" y="168">• writes only its work directory</text>
+  <text class="s" x="694" y="190">• no MCP server, no web tools</text>
+  <text class="s" x="694" y="212">• network: the code host only</text>
+  <text class="s" x="694" y="234">• credential files unreadable</text>
+  <text class="s" x="694" y="256">• cannot post: it writes result.json,</text>
+  <text class="s" x="706" y="276">which the service checks</text>
+
+  <!-- the code host -->
+  <text class="k" x="676" y="382">CODE HOST</text>
+  <rect class="sunk" x="676" y="394" width="260" height="104" rx="12"/>
+  <text class="h" x="694" y="422">GitLab · GitHub</text>
+  <text class="s" x="694" y="444">merge requests, pull requests,</text>
+  <text class="s" x="694" y="464">comments and replies</text>
+
+  <!-- wires between the service, the reviewer and the host -->
+  <path class="wire" d="M576 286 H598 Q612 286 612 272 V184 Q612 170 626 170 H674" marker-end="url(#a)"/>
+  <text class="s" x="620" y="226">starts</text>
+  <text class="s" x="620" y="242">a review</text>
+  <path class="tok-r" d="M806 306 V392" marker-end="url(#ar)"/>
+  <text class="r" x="816" y="344">read token:</text>
+  <text class="r" x="816" y="360">fetch, clone</text>
+  <path class="tok-w" d="M576 446 H674" marker-end="url(#aw)"/>
+  <text class="w" x="604" y="436">write token</text>
+  <text class="w" x="604" y="466">post</text>
+
+  <!-- legend -->
+  <path class="tok-r" d="M40 571 H70"/>
+  <text class="s" x="80" y="576">Read token: given only to the reviewer, in its environment, never on a command line.</text>
+  <path class="tok-w" d="M40 597 H70"/>
+  <text class="s" x="80" y="602">Write token: used only by the service, to post a result it has checked (targets, heads, no secrets).</text>
+</svg>
