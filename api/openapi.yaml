@@ -221,6 +221,21 @@ paths:
                   last_ok_at: "2026-11-30T10:00:02Z"
                   last_error: null
                   paused_reason: null
+                - id: gh-2
+                  host_kind: github
+                  base_url: https://github.com
+                  label: GitHub
+                  account: alice
+                  scope: all
+                  repos: []
+                  has_write_token: false
+                  read_only: null
+                  verified: false
+                  scopes: []
+                  created_at: "2026-11-30T09:58:00Z"
+                  last_ok_at: "2026-11-30T10:00:03Z"
+                  last_error: null
+                  paused_reason: null
         "401": {$ref: "#/components/responses/Unauthorized"}
     post:
       tags: [connections]
@@ -236,9 +251,7 @@ paths:
               base_url: https://github.com
               label: GitHub
               read_token: github_pat_example_read
-              write_token: github_pat_example_write
-              scope: selected
-              repos: [acme/cli]
+              scope: all
       responses:
         "201":
           description: The new connection.
@@ -251,14 +264,14 @@ paths:
                 base_url: https://github.com
                 label: GitHub
                 account: alice
-                scope: selected
-                repos: [acme/cli]
-                has_write_token: true
+                scope: all
+                repos: []
+                has_write_token: false
                 read_only: null
                 verified: false
                 scopes: []
-                created_at: "2026-11-30T10:02:00Z"
-                last_ok_at: "2026-11-30T10:02:00Z"
+                created_at: "2026-11-30T09:58:00Z"
+                last_ok_at: "2026-11-30T09:58:00Z"
                 last_error: null
                 paused_reason: null
         "401": {$ref: "#/components/responses/Unauthorized"}

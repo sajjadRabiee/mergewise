@@ -220,3 +220,18 @@ def test_review_hardening_contract(doc):
 def test_pause_reason_documents_null(doc):
     desc = doc["components"]["schemas"]["ServiceStatus"]["properties"]["pause_reason"]["description"]
     assert "null when paused without a reason" in desc
+
+
+def _example(doc, path, method="get", status="200"):
+    return doc["paths"][path][method]["responses"][status]["content"]["application/json"]["example"]
+
+
+def test_state_and_connections_examples_agree(doc):
+    state, listed = _example(doc, "/state")["connections"], _example(doc, "/connections")
+    assert [c["id"] for c in state] == [c["id"] for c in listed]
+    by_id = {c["id"]: c for c in listed}
+    for c in state:  # the overview's summary is the same connection, field for field
+        assert c == {k: by_id[c["id"]][k] for k in c}, c["id"]
+    created = _example(doc, "/connections", "post", "201")  # the add, before its later checks
+    assert {k: v for k, v in created.items() if k != "last_ok_at"} == {
+        k: v for k, v in by_id[created["id"]].items() if k != "last_ok_at"}
