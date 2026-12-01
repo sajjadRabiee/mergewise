@@ -74,8 +74,7 @@
   <rect class="frame" x="24" y="134" width="568" height="380" rx="16"/>
   <text class="k" x="40" y="536">ONE LOCAL SERVICE PER USER, ON 127.0.0.1</text>
   <rect class="sunk" x="40" y="152" width="536" height="52" rx="10"/>
-  <text class="h" x="56" y="175">HTTP API</text>
-  <text class="m" x="132" y="175">/api/v1</text>
+  <text class="h" x="56" y="175">HTTP API <tspan class="m" dx="6">/api/v1</tspan></text>
   <text class="s" x="56" y="194">127.0.0.1 only · Host check · bearer token · OpenAPI contract</text>
 
   <rect class="box" x="236" y="222" width="340" height="128" rx="10"/>
@@ -93,8 +92,7 @@
   <text class="s" x="128" y="320" text-anchor="middle">lessons · settings</text>
 
   <rect class="box" x="40" y="368" width="536" height="130" rx="10"/>
-  <text class="h" x="56" y="394">CodeHost adapters</text>
-  <text class="s" x="200" y="394">tokens from the OS keyring (or env)</text>
+  <text class="h" x="56" y="394">CodeHost adapters <tspan class="s" dx="6">tokens from the OS keyring (or env)</tspan></text>
   <rect class="sunk" x="56" y="410" width="248" height="72" rx="8"/>
   <text class="h" x="72" y="436">GitLab</text>
   <text class="s" x="72" y="458">gitlab.com or self-hosted</text>
@@ -109,7 +107,7 @@
   <rect class="mark-line" x="676.75" y="62.75" width="258.5" height="242.5" rx="11.5" style="stroke-width:1.5"/>
   <text class="hl" x="694" y="92">Claude Code reviewer</text>
   <text class="s" x="694" y="114">one run per review, sandboxed</text>
-  <text class="s" x="694" y="146">• holds only the read token, in its env</text>
+  <text class="s" x="694" y="146">• only the read token, in its env</text>
   <text class="s" x="694" y="168">• writes only its work directory</text>
   <text class="s" x="694" y="190">• no MCP server, no web tools</text>
   <text class="s" x="694" y="212">• network: the code host only</text>
@@ -127,7 +125,7 @@
   <!-- wires between the service, the reviewer and the host -->
   <path class="wire" d="M576 286 H598 Q612 286 612 272 V184 Q612 170 626 170 H674" marker-end="url(#a)"/>
   <text class="s" x="620" y="226">starts</text>
-  <text class="s" x="620" y="242">a review</text>
+  <text class="s" x="620" y="242">review</text>
   <path class="tok-r" d="M806 306 V392" marker-end="url(#ar)"/>
   <text class="r" x="816" y="344">read token:</text>
   <text class="r" x="816" y="360">fetch, clone</text>
