@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon/icon-1024.png" width="128" alt="mergewise icon"></p>
+
 # mergewise
 
 mergewise reviews the GitLab merge requests and GitHub pull requests you are asked to review. It waits until the

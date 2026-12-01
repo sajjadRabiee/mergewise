@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26323e"/>
+      <stop offset="1" stop-color="#121920"/>
+    </linearGradient>
+    <linearGradient id="hl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7dc5c"/>
+      <stop offset="1" stop-color="#eec835"/>
+    </linearGradient>
+  </defs>
+  <!-- macOS icon grid: 824px body, 100px margin -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="3"/>
+  <!-- merge glyph: trunk, plus a branch curving in from the right -->
+  <g fill="none" stroke="#e8edf2" stroke-width="58" stroke-linecap="round">
+    <line x1="372" y1="318" x2="372" y2="706"/>
+    <path d="M652 438 C652 560 372 540 372 652"/>
+  </g>
+  <circle cx="372" cy="300" r="62" fill="#e8edf2"/>
+  <circle cx="372" cy="724" r="62" fill="#e8edf2"/>
+  <!-- the reviewed change: highlighter-yellow node with a check -->
+  <circle cx="652" cy="390" r="104" fill="url(#hl)"/>
+  <path d="M600 392 L637 428 L708 352" fill="none" stroke="#121920" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
