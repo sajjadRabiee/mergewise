@@ -41,11 +41,11 @@ one local service per user, with a versioned HTTP API, a `mergewise` command, a 
 
 <table>
   <tr>
-    <td width="64%"><img src="docs/images/dashboard-add-connection.png" alt="Adding a GitHub connection: the token is checked, then the repos to watch are picked"></td>
+    <td width="64%"><img src="docs/images/dashboard-add-connection.png" alt="The connections page: adding a GitHub connection, step 1 of 3, above the Work GitLab and GitHub connections"></td>
     <td width="36%"><img src="docs/images/herdr-panel.png" alt="The mergewise panel in Herdr: the running review, the queue and recent reviews"></td>
   </tr>
   <tr>
-    <td><i>Adding a connection: the token is checked, then you pick the repos to watch.</i></td>
+    <td><i>Connections: add one in three steps (host, tokens, repos); each shows what its tokens can do.</i></td>
     <td><i>The Herdr mod: status, queue and actions next to your terminals.</i></td>
   </tr>
 </table>
