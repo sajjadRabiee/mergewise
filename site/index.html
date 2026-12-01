@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mergewise: automatic, learning code review for GitLab and GitHub</title>
+<meta name="description" content="mergewise reviews the GitLab merge requests and GitHub pull requests you are asked to review. It waits until the author stops pushing, reviews with Claude Code in a read-only sandbox, and learns from how people reply.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#edf0f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131a21" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="mergewise">
+<meta property="og:description" content="Automatic, learning code review for GitLab merge requests and GitHub pull requests, powered by Claude Code.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="#top" aria-label="mergewise, back to top"><img src="icon.svg" alt="" width="30" height="30"><span class="wm">merge<span>wise</span></span></a>
+    <nav class="site-nav" aria-label="Sections">
+      <ul>
+        <li class="nav-opt"><a href="#what">What it does</a></li>
+        <li class="nav-opt"><a href="#safety">Safety</a></li>
+        <li class="nav-mid"><a href="#repos">Repos</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li class="nav-opt"><a href="#faq">FAQ</a></li>
+        <li><a href="https://github.com/sajjadRabiee/mergewise">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top" aria-labelledby="hero-title">
+  <div class="wrap">
+    <div>
+      <div class="hero-brand">
+        <img class="hero-icon" src="icon.svg" alt="" width="72" height="72">
+        <p class="hero-name">merge<span>wise</span></p>
+      </div>
+      <h1 id="hero-title">Automatic code review that learns from how your team replies.</h1>
+      <p class="lede">mergewise reviews the GitLab merge requests and GitHub pull requests you are asked to review. It waits until the author stops pushing, reviews the change with Claude Code in a read-only sandbox, checks every finding before it is posted, and learns from how people reply.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#quick-start">Get started</a>
+        <a class="btn" href="https://github.com/sajjadRabiee/mergewise">
+          <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+      <p class="status"><b>Pre-release.</b> MIT licensed. Runs on your machine as one local service.</p>
+    </div>
+
+    <figure class="now">
+      <div class="panel now-main">
+        <p class="now-line">Reviewing <mark>Add rate limits to the export endpoint</mark> with 1 linked change</p>
+        <div class="now-meta">
+          <span><span class="ref">acme/api!12</span> and <span class="ref">acme/web!31</span></span>
+          <span>Review <b>42</b>, started <b>13:22</b></span>
+        </div>
+        <div class="bar" role="img" aria-label="8 minutes used of a 30 minute review timeout"><i style="--p:27%"></i></div>
+        <div class="bar-legend" aria-hidden="true"><span>8 min so far</span><span>Stalls after 30 min</span></div>
+      </div>
+      <div class="panel tl">
+        <div class="tl-head">Next 20 min <span>Queue</span></div>
+        <div class="tl-track" role="img" aria-label="Timeline: the next check is at 13:35; acme/cli#7 settles at 13:38 and is reviewed at the check after that, 13:40.">
+          <div class="tl-axis"></div>
+          <div class="tl-now"><b>now</b></div>
+          <div class="tl-next" style="left:20%"><small>next check 13:35</small></div>
+          <div class="tl-settle" style="left:35%;width:10%"></div>
+          <div class="tl-cr" style="left:35%"></div>
+          <div class="tl-label" style="left:35%"><span class="ref">acme/cli#7</span> settles 13:38</div>
+          <div class="tl-tick hide-sm" style="left:45%"><small>13:40</small></div>
+          <div class="tl-tick hide-xs" style="left:70%"><small>13:45</small></div>
+          <div class="tl-tick hide-xs" style="left:94%"><small>13:50</small></div>
+        </div>
+        <p class="tl-note">A change request is reviewed at the first check after it settles: 10 min after its newest push.</p>
+      </div>
+      <figcaption>The dashboard's overview, rebuilt with example data.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section" id="what" aria-labelledby="what-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="what-title">What it does</h2>
+      <p>One local service watches your code hosts. For each change request you are asked to review, this is what happens.</p>
+    </div>
+
+    <div class="does">
+      <ol class="life">
+        <li>
+          <h3>It notices you were asked to review</h3>
+          <p>Open merge requests and pull requests where you are a requested reviewer, in the repos you chose to watch. Drafts are skipped. Your own change requests are reviewed only when you add yourself as a reviewer.</p>
+        </li>
+        <li>
+          <h3>It waits for the push to settle</h3>
+          <p>mergewise checks every few minutes and starts a review once the newest push is ten minutes old, so it doesn't review a branch that is still being pushed to. Both times are settings. Need it sooner? <b>Review now</b> skips the wait.</p>
+          <div class="ex" aria-hidden="true">
+            <span><span class="dot dot-hollow"></span>Settling</span>
+            <span class="settle"><span class="bar"><i style="--p:40%"></i></span><small>4 min left, at 13:38</small></span>
+          </div>
+        </li>
+        <li>
+          <h3>It reviews, checks, then posts</h3>
+          <p>Claude Code reads the change in a sandbox and writes its findings. The service checks each one before posting with your write token: the right change request, the head the review read, no secret in any comment, no review by hand in the meantime. A review is never posted twice.</p>
+        </li>
+        <li>
+          <h3>It learns from the replies</h3>
+          <p>Replies to its comments are sorted into accepted, rejected and answered. A rule rejected three times in a repo stops being posted there, and conventions people state become lessons the reviewer reads first. Every automatic lesson can be undone.</p>
+          <div class="ex" aria-hidden="true">
+            <span class="chip chip-ok">Accepted 12:32</span>
+            <span>Rule <code>retry-without-backoff</code></span>
+          </div>
+        </li>
+      </ol>
+
+      <div class="also">
+        <div class="panel">
+          <h3>Review changes</h3>
+          <p>When new commits land after a review, a review of only what changed since then is one click away. Earlier threads are context and are not repeated. A full review of the whole change is still there when you want it.</p>
+          <div class="ex" aria-hidden="true">
+            <span class="chip">New changes since last review</span>
+            <span class="mini-btn">Review changes</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Cross-repo sets</h3>
+          <p>Change requests in several repos that share a branch name, a ticket key like <code>ABC-123</code> or a link are reviewed together, as one change, so the API change and its client are read side by side.</p>
+          <div class="ex">
+            <div class="linked" role="group" aria-label="Two linked change requests reviewed as one set">
+              <div><span class="t">Add rate limits to the export endpoint</span> <span class="ref">acme/api!12</span></div>
+              <div><span class="t">Show the rate limit in the export dialog</span> <span class="ref">acme/web!31</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="screenshots" aria-labelledby="shots-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="shots-title">What it looks like</h2>
+      <p>The dashboard and the Herdr panel, showing example data. Select a screenshot to open it at full size.</p>
+    </div>
+    <div class="shots">
+      <figure class="shot shot-wide">
+        <a href="images/overview-light.webp" data-dark-href="images/overview-dark.webp">
+          <picture>
+            <source srcset="images/overview-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="images/overview-light.webp" width="1280" height="941" loading="lazy" decoding="async"
+                 alt="Dashboard overview: a review of 'Add rate limits to the export endpoint' running for acme/api!12 and acme/web!31, a 20-minute timeline of the next checks, the latest reviews, two healthy connections and today's counts.">
+          </picture>
+        </a>
+        <figcaption><b>Overview.</b> What is being reviewed now, what settles next, and today's counts.</figcaption>
+      </figure>
+      <figure class="shot shot-half">
+        <a href="images/review-changes-queue.webp"><img src="images/review-changes-queue.webp" width="1280" height="760" loading="lazy" decoding="async"
+          alt="Queue with three change requests: one reviewing, one due at the next check, one settling with 4 minutes left; two are marked 'New changes since last review' and offer a Review changes button."></a>
+        <figcaption><b>Queue.</b> Each change request with its settle countdown, and Review changes after new commits.</figcaption>
+      </figure>
+      <figure class="shot shot-half">
+        <a href="images/reviews-dark.webp"><img src="images/reviews-dark.webp" width="1280" height="900" loading="lazy" decoding="async"
+          alt="Reviews page in the dark theme: review 41 of acme/cli#5, verdict Needs changes, with a major comment about a retry loop without backoff marked Accepted, and a nit asked as a question."></a>
+        <figcaption><b>Reviews.</b> Every comment it posted, what the author did with it, and the log.</figcaption>
+      </figure>
+      <figure class="shot shot-half">
+        <a href="images/add-connection-light.webp"><img src="images/add-connection-light.webp" width="1280" height="900" loading="lazy" decoding="async"
+          alt="Connections page: GitHub was added as alice with the note 'Read-only not verified', and two acme repos can be picked to watch; below, a Work GitLab connection whose read token is checked read-only."></a>
+        <figcaption><b>Connections.</b> Add a token, see whether it is read-only, pick the repos to watch.</figcaption>
+      </figure>
+      <figure class="shot shot-quarter">
+        <a href="images/review-changes-detail.webp"><img src="images/review-changes-detail.webp" width="554" height="706" loading="lazy" decoding="async"
+          alt="Detail of review 41: the reviewed head with New changes since last review and a Review changes button, then its two comments with their outcomes."></a>
+        <figcaption><b>One review.</b> The heads it read, its comments, and Review changes when the branch moved on.</figcaption>
+      </figure>
+      <figure class="shot shot-quarter">
+        <a href="images/herdr-panel.webp"><img src="images/herdr-panel.webp" width="460" height="757" loading="lazy" decoding="async"
+          alt="The mergewise panel in Herdr's dark theme: the service is running, review 42 runs with Log and Focus buttons, and the queue shows acme/api!12 with a new changes marker and a Review changes button."></a>
+        <figcaption><b>Herdr panel.</b> Status, queue and the running review beside your terminals.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="safety" aria-labelledby="safety-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="safety-title">How it stays safe</h2>
+      <p>The reviewer reads code that other people wrote, and that code may try to steer it. So mergewise limits what the reviewer can reach and do, instead of relying on what it is told.</p>
+    </div>
+
+    <div class="safe">
+      <ul class="rules">
+        <li>
+          <h3>The reviewer holds a read-only token</h3>
+          <p>Each connection has a read token for the reviewer and, optionally, a write token for posting. A read token that the host reports as able to write is refused. GitLab tokens and classic GitHub tokens report their scopes, so this is checked; GitHub fine-grained tokens don't, and are shown as "read-only not verified".</p>
+        </li>
+        <li>
+          <h3>It runs in a sandbox</h3>
+          <p>Claude Code's sandbox lets the reviewer write only its own work directory and reach only the code host. It cannot read credential files. The read token is in its environment, never on a command line.</p>
+        </li>
+        <li>
+          <h3>No MCP servers, no web, none of your settings</h3>
+          <p>The review runs with no MCP server, no web fetch or web search, and none of your own Claude Code settings, hooks or permissions.</p>
+        </li>
+        <li>
+          <h3>The write token is used only to post</h3>
+          <p>It stays in the service, which uses it only to post a checked result, to approve when you ask, or to undo a review. Without a write token, a connection still reviews and keeps the findings, but posts nothing.</p>
+        </li>
+        <li>
+          <h3>Nothing is posted where you did not opt in</h3>
+          <p>Only repos you watch, only change requests where you are a requested reviewer. A new connection's first check is a baseline: what is open then is not reviewed until it gets a new push or you ask, so adding a token never starts a burst of reviews.</p>
+        </li>
+        <li>
+          <h3>The local API stays local</h3>
+          <p>It listens on <code>127.0.0.1</code> only, checks the <code>Host</code> header and wants a bearer token from a file only you can read. No endpoint ever returns a code-host token.</p>
+        </li>
+      </ul>
+
+      <div class="safe-side">
+        <div class="table-scroll">
+          <table>
+            <caption>Who holds which token</caption>
+            <thead>
+              <tr><th scope="col">Who</th><th scope="col">Read token</th><th scope="col">Write token</th><th scope="col">API token</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">The service</th><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Issues it</td></tr>
+              <tr><th scope="row">The sandboxed reviewer</th><td class="yes">In its environment</td><td class="no">Never</td><td class="no">Never</td></tr>
+              <tr><th scope="row">CLI, dashboard, Herdr mod</th><td class="no">Never</td><td class="no">Never</td><td class="yes">Yes</td></tr>
+            </tbody>
+          </table>
+          <p class="table-note">Code-host tokens live in your system keyring, or in environment variables on machines without one. They never go into the database or a log line.</p>
+        </div>
+        <p class="honest"><b>What does leave your machine:</b> the reviewer is Claude Code, so the change it reads is sent to Claude, as in any Claude Code session. Your tokens are not.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="repos" aria-labelledby="repos-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="repos-title">Three repos</h2>
+      <p>The core does the reviewing. The dashboard and the Herdr mod are clients of its HTTP API; use either, both or neither.</p>
+    </div>
+    <div class="repos">
+      <article class="panel repo repo-core">
+        <h3>mergewise</h3>
+        <p class="role">The service, the command and the skill. Start here.</p>
+        <ul>
+          <li>The local service that polls, reviews, posts and learns</li>
+          <li>The <code>mergewise</code> command for setup and everyday use</li>
+          <li>The versioned HTTP API the clients use</li>
+          <li>An interactive Claude Code skill: review on request, pick the findings to post</li>
+        </ul>
+        <a class="go" href="https://github.com/sajjadRabiee/mergewise">mergewise on GitHub</a>
+      </article>
+      <article class="panel repo">
+        <h3>mergewise-dashboard</h3>
+        <p class="role">The web dashboard.</p>
+        <ul>
+          <li>Overview, queue, reviews, connections, lessons and settings</li>
+          <li>Add tokens and choose repos without the command line</li>
+          <li>Served by the service on its own address, light and dark, down to phone width</li>
+        </ul>
+        <a class="go" href="https://github.com/sajjadRabiee/mergewise-dashboard">mergewise-dashboard on GitHub</a>
+      </article>
+      <article class="panel repo">
+        <h3>mergewise-herdr</h3>
+        <p class="role">A mod for the Herdr desktop app.</p>
+        <ul>
+          <li>Service status, queue and recent reviews in a small window</li>
+          <li>Check now, Review changes, pause and resume from the command palette</li>
+          <li>Jump to the terminal a review is running in</li>
+        </ul>
+        <a class="go" href="https://github.com/sajjadRabiee/mergewise-herdr">mergewise-herdr on GitHub</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="quick-start" aria-labelledby="qs-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="qs-title">Quick start</h2>
+      <p>From nothing to a service that reviews in the background.</p>
+    </div>
+    <p class="need">You need <b>Python 3.12 or newer</b>, <a href="https://claude.com/claude-code">Claude Code</a> (<code>claude</code> on your PATH) and <b>git</b>. Running at login works on macOS and Linux.</p>
+
+    <ol class="steps">
+      <li>
+        <h3>Install from the repository</h3>
+        <div class="code"><pre><code>pipx install git+https://github.com/sajjadRabiee/mergewise.git</code></pre></div>
+        <p>Or with uv:</p>
+        <div class="code"><pre><code>uv tool install git+https://github.com/sajjadRabiee/mergewise.git</code></pre></div>
+        <p>mergewise is not on PyPI yet. Install it from the repository as shown, not by its bare name: a package called mergewise on PyPI would not be this project.</p>
+      </li>
+      <li>
+        <h3>Initialize</h3>
+        <div class="code"><pre><code>mergewise init</code></pre></div>
+        <p>Writes <code>config.toml</code> and the API token, by default in <code>~/.config/mergewise</code>.</p>
+      </li>
+      <li>
+        <h3>Start the service</h3>
+        <div class="code"><pre><code>mergewise serve</code></pre></div>
+        <p>It runs in the foreground, so give it a terminal of its own. To run it at login instead, with a launchd agent on macOS or a systemd user unit on Linux:</p>
+        <div class="code"><pre><code>mergewise service install</code></pre></div>
+      </li>
+      <li>
+        <h3>Add a connection and pick the repos</h3>
+        <div class="code"><pre><code>mergewise connections add --host gitlab \
+  --base-url https://gitlab.com --label Work --with-write</code></pre></div>
+        <p>For GitHub:</p>
+        <div class="code"><pre><code>mergewise connections add --host github \
+  --base-url https://github.com --label GitHub --with-write</code></pre></div>
+        <p>It asks for the tokens at a hidden prompt and keeps them in your system keyring. Leave out <code>--with-write</code> to review without posting. Then see the repos the read token can reach, and choose which to watch (or <code>all</code>):</p>
+        <div class="code"><pre><code>mergewise repos ls gl-1
+mergewise connections scope gl-1 selected --repo acme/api --repo acme/web</code></pre></div>
+      </li>
+    </ol>
+
+    <p class="then">Then <code>mergewise status</code> shows the service, your connections and the queue. For the web UI, build the <a href="https://github.com/sajjadRabiee/mergewise-dashboard">dashboard</a> and point <code>[ui] dashboard_dir</code> at it. The <a href="https://github.com/sajjadRabiee/mergewise#readme">core README</a> covers every command and setting.</p>
+  </div>
+</section>
+
+<section class="section" id="hosts" aria-labelledby="hosts-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="hosts-title">GitLab and GitHub</h2>
+      <p>Both hosts, hosted or on your own servers. A connection is one account on one host, and you can add as many as you like.</p>
+    </div>
+    <div class="hosts">
+      <article class="panel host-card">
+        <h3><span class="host-badge" aria-hidden="true">GL</span>GitLab</h3>
+        <dl>
+          <dt>Where</dt><dd>gitlab.com, or a self-hosted GitLab, with a path prefix if it has one.</dd>
+          <dt>Reviews</dt><dd>Merge requests where you are a requested reviewer, shown as <span class="ref">acme/api!12</span>.</dd>
+          <dt>Read token</dt><dd>A personal access token with <code>read_api</code> and <code>read_repository</code> only. Checked read-only.</dd>
+          <dt>Write token</dt><dd>A personal access token with <code>api</code>.</dd>
+        </dl>
+      </article>
+      <article class="panel host-card">
+        <h3><span class="host-badge" aria-hidden="true">GH</span>GitHub</h3>
+        <dl>
+          <dt>Where</dt><dd>github.com, or GitHub Enterprise Server.</dd>
+          <dt>Reviews</dt><dd>Pull requests where you are a requested reviewer or have already reviewed, shown as <span class="ref">acme/api#12</span>.</dd>
+          <dt>Read token</dt><dd>A fine-grained token with Contents: read and Pull requests: read, shown as "read-only not verified". A classic token works only if every scope only reads.</dd>
+          <dt>Write token</dt><dd>A fine-grained token with Pull requests: write, or a classic token.</dd>
+        </dl>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="faq" aria-labelledby="faq-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="faq-title">Questions</h2>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>Will it review everything that is already open when I connect?</summary>
+        <div><p>No. A connection's first check is its baseline: what is open then counts as reviewed at its current head. A change request is reviewed after its next push, or when you choose Review now.</p></div>
+      </details>
+      <details>
+        <summary>Can I see the findings before anything is posted?</summary>
+        <div><p>Add a connection without a write token: it reviews and keeps the findings, which you read in the dashboard or with <code>mergewise reviews show</code>, and posts nothing.</p><p>Or use the interactive skill (<code>mergewise skill install</code>): it reviews a change request when you ask, lets you pick the findings, and posts only those.</p></div>
+      </details>
+      <details>
+        <summary>It keeps flagging something my team does on purpose. What now?</summary>
+        <div><p>Reply on the comment and say so. Rejected three times in a repo, a rule stops being posted there, and a convention someone states becomes a lesson the reviewer reads first. Lessons are listed in the dashboard, and each automatic one can be undone.</p></div>
+      </details>
+      <details>
+        <summary>What happens when the author pushes again after a review?</summary>
+        <div><p>The change request shows "new changes since last review". It is reviewed again once it settles, and <b>Review changes</b> asks for a review of only what changed since the last one, without waiting for it to settle. <code>mergewise review-now &lt;key&gt; --full</code> reviews the whole change again.</p></div>
+      </details>
+      <details>
+        <summary>Can it review my own merge requests?</summary>
+        <div><p>Yes, when you add yourself as a reviewer. Otherwise it leaves your own change requests alone.</p></div>
+      </details>
+      <details>
+        <summary>Can the reviewer run our own linters?</summary>
+        <div><p>Yes, through an extension in <code>config.toml</code>: a prompt fragment plus the commands, read paths and hosts it needs. MCP tools stay off even then.</p></div>
+      </details>
+      <details>
+        <summary>Does my code leave my machine?</summary>
+        <div><p>The change under review is sent to Claude through Claude Code, as in any Claude Code session. Your code-host tokens are not: they stay in your keyring, the service and the reviewer's sandbox.</p></div>
+      </details>
+      <details>
+        <summary>Is it ready to use?</summary>
+        <div><p>It is pre-release: it works, and the API is versioned, but expect changes before 1.0. Report problems as GitHub issues and security problems through the repository's private advisory form.</p></div>
+      </details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <p><a class="wordmark" href="#top"><img src="icon.svg" alt="" width="30" height="30"><span class="wm">merge<span>wise</span></span></a></p>
+      <p>Automatic, learning code review for GitLab and GitHub, powered by Claude Code.</p>
+      <p>Released under the <a href="https://github.com/sajjadRabiee/mergewise/blob/main/LICENSE">MIT license</a>.</p>
+    </div>
+    <nav aria-label="Project links">
+      <ul>
+        <li><a href="https://github.com/sajjadRabiee/mergewise">mergewise</a></li>
+        <li><a href="https://github.com/sajjadRabiee/mergewise-dashboard">mergewise-dashboard</a></li>
+        <li><a href="https://github.com/sajjadRabiee/mergewise-herdr">mergewise-herdr</a></li>
+        <li><a href="https://github.com/sajjadRabiee/mergewise/blob/main/docs/architecture.md">Architecture</a></li>
+        <li><a href="https://github.com/sajjadRabiee/mergewise/blob/main/SECURITY.md">Security policy</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
