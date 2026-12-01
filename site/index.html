@@ -294,14 +294,17 @@
   <div class="wrap">
     <div class="section-head">
       <h2 id="qs-title">Quick start</h2>
-      <p>Four commands from nothing to a service that reviews in the background.</p>
+      <p>From nothing to a service that reviews in the background.</p>
     </div>
     <p class="need">You need <b>Python 3.12 or newer</b>, <a href="https://claude.com/claude-code">Claude Code</a> (<code>claude</code> on your PATH) and <b>git</b>. Running at login works on macOS and Linux.</p>
 
     <ol class="steps">
       <li>
-        <h3>Install</h3>
-        <div class="code"><pre><code>pipx install mergewise        <span class="c"># or: uv tool install mergewise</span></code></pre></div>
+        <h3>Install from the repository</h3>
+        <div class="code"><pre><code>pipx install git+https://github.com/sajjadRabiee/mergewise.git</code></pre></div>
+        <p>Or with uv:</p>
+        <div class="code"><pre><code>uv tool install git+https://github.com/sajjadRabiee/mergewise.git</code></pre></div>
+        <p>mergewise is not on PyPI yet. Install it from the repository as shown, not by its bare name: a package called mergewise on PyPI would not be this project.</p>
       </li>
       <li>
         <h3>Initialize</h3>
@@ -309,15 +312,21 @@
         <p>Writes <code>config.toml</code> and the API token, by default in <code>~/.config/mergewise</code>.</p>
       </li>
       <li>
-        <h3>Add a connection</h3>
-        <div class="code"><pre><code>mergewise connections add --host gitlab --base-url https://gitlab.example.com --label Work --with-write</code></pre></div>
-        <div class="code"><pre><code>mergewise connections add --host github --base-url https://github.com --label GitHub --with-write</code></pre></div>
-        <p>It asks for the tokens at a hidden prompt and keeps them in your system keyring. Leave out <code>--with-write</code> to review without posting. Then choose what to watch: <code>mergewise connections scope gl-1 selected --repo acme/api --repo acme/web</code>, or <code>all</code>.</p>
+        <h3>Start the service</h3>
+        <div class="code"><pre><code>mergewise serve</code></pre></div>
+        <p>It runs in the foreground, so give it a terminal of its own. To run it at login instead, with a launchd agent on macOS or a systemd user unit on Linux:</p>
+        <div class="code"><pre><code>mergewise service install</code></pre></div>
       </li>
       <li>
-        <h3>Run it at login</h3>
-        <div class="code"><pre><code>mergewise service install</code></pre></div>
-        <p>Installs a launchd agent on macOS or a systemd user unit on Linux. To try it in the foreground first, run <code>mergewise serve</code>.</p>
+        <h3>Add a connection and pick the repos</h3>
+        <div class="code"><pre><code>mergewise connections add --host gitlab \
+  --base-url https://gitlab.com --label Work --with-write</code></pre></div>
+        <p>For GitHub:</p>
+        <div class="code"><pre><code>mergewise connections add --host github \
+  --base-url https://github.com --label GitHub --with-write</code></pre></div>
+        <p>It asks for the tokens at a hidden prompt and keeps them in your system keyring. Leave out <code>--with-write</code> to review without posting. Then see the repos the read token can reach, and choose which to watch (or <code>all</code>):</p>
+        <div class="code"><pre><code>mergewise repos ls gl-1
+mergewise connections scope gl-1 selected --repo acme/api --repo acme/web</code></pre></div>
       </li>
     </ol>
 
