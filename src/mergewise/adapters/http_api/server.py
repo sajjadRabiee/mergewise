@@ -103,7 +103,7 @@ def make_server(app, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            if data:
+            if data and self.command != "HEAD":  # HEAD: the GET status and headers, never the body
                 self.wfile.write(data)
 
         def _static(self, method: str, path: str) -> None:
@@ -129,6 +129,14 @@ def make_server(app, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
             self._send(Response(200, target.read_bytes(), ctype))
 
         def _events(self) -> None:
+            if self.command == "HEAD":  # the stream's headers, then close: no subscription, no events
+                self.send_response(200)
+                self._cors()
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.close_connection = True
+                return
             q = app.bus.subscribe()
             try:
                 self.send_response(200)
@@ -193,6 +201,9 @@ def make_server(app, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
             self._send(resp)
 
         def do_GET(self):
+            self._handle("GET")
+
+        def do_HEAD(self):  # routed as GET; _send and _events leave the body out
             self._handle("GET")
 
         def do_POST(self):

@@ -92,3 +92,58 @@ def test_extension_less_routes_still_get_the_index(dash):
     for path in ("/queue", "/reviews/41", "/connections/gl-1"):
         status, _, body = get(dash, path)
         assert status == 200 and body.startswith(b"<!doctype html>"), path
+
+
+# ---------- HEAD: the GET status and headers, never a body ----------
+
+def raw(api, method, path, token=False):
+    """One request on a fresh connection, read to the close: (status, headers, every byte after the headers)."""
+    import socket
+
+    auth = f"Authorization: Bearer {api.token}\r\n" if token else ""
+    s = socket.create_connection(("127.0.0.1", api.port), timeout=5)
+    s.sendall(f"{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{api.port}\r\n{auth}Connection: close\r\n\r\n".encode())
+    data = b""
+    while chunk := s.recv(65536):
+        data += chunk
+    s.close()
+    head, _, body = data.partition(b"\r\n\r\n")
+    lines = head.decode().split("\r\n")
+    headers = {k.lower(): v.strip() for k, _, v in (line.partition(":") for line in lines[1:])}
+    return int(lines[0].split(" ")[1]), headers, body
+
+
+SAME = ("content-type", "content-length", "cache-control", *(k.lower() for k in SECURITY))
+
+
+@pytest.mark.parametrize("path", ["/", "/assets/app.js", "/reviews/41", "/assets/missing.js", "/missing.css"])
+def test_head_on_the_dashboard_is_get_without_the_body(dash, path):
+    g_status, g_headers, g_body = raw(dash, "GET", path)
+    h_status, h_headers, h_body = raw(dash, "HEAD", path)
+    assert h_status == g_status and h_body == b"" and g_body != b""
+    for k in SAME:
+        assert h_headers.get(k) == g_headers.get(k), (path, k)
+
+
+@pytest.mark.parametrize("path,token,status", [("/api/v1/health", False, 200), ("/api/v1/state", False, 401),
+                                               ("/api/v1/connections", True, 200), ("/api/v1/nope", True, 404)])
+def test_head_on_the_api_is_get_without_the_body(dash, path, token, status):
+    g_status, g_headers, _ = raw(dash, "GET", path, token)
+    h_status, h_headers, h_body = raw(dash, "HEAD", path, token)
+    assert h_status == g_status == status and h_body == b""
+    assert h_headers["content-type"] == g_headers["content-type"] and int(h_headers["content-length"]) > 0
+
+
+def test_head_on_events_answers_the_headers_and_closes(dash):
+    status, headers, body = raw(dash, "HEAD", "/api/v1/events", token=True)
+    assert status == 200 and headers["content-type"] == "text/event-stream" and body == b""
+    assert raw(dash, "HEAD", "/api/v1/events")[0] == 401
+
+
+def test_head_without_a_dashboard_dir_is_404(tmp_path):
+    a = Api(tmp_path)
+    try:
+        status, _, body = raw(a, "HEAD", "/")
+        assert status == 404 and body == b""
+    finally:
+        a.close()
