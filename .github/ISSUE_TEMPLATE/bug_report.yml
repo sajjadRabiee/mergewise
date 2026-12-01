@@ -1,0 +1,66 @@
+name: Bug report
+description: Something in the mergewise service or CLI does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Leave out anything private**: no tokens (not even expired ones), no private repo,
+        company or people names, no change-request content and no paths from your machine. Use `acme/api`, `alice`,
+        `gitlab.example.com` instead.
+        A security issue is not a bug report: use **Security > Report a vulnerability** instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. mergewise connections add --host github --base-url https://github.com --label GitHub
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: mergewise version
+      description: The output of `mergewise --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: Code host
+      options:
+        - gitlab.com
+        - self-hosted GitLab
+        - github.com
+        - GitHub Enterprise Server
+        - not host-related
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and Python
+      placeholder: macOS 15, Python 3.12.8
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or output
+      description: The relevant lines only, with private names replaced. mergewise never logs tokens, but check anyway.
+      render: text
+  - type: checkboxes
+    id: scrub
+    attributes:
+      label: Before you submit
+      options:
+        - label: I removed tokens, private names, paths and change-request content from this report.
+          required: true

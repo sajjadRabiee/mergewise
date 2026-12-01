@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/sajjadRabiee/mergewise/security/advisories/new
+    about: Report security issues privately through private vulnerability reporting, never in a public issue.
+  - name: Dashboard issues
+    url: https://github.com/sajjadRabiee/mergewise-dashboard/issues
+    about: Problems with the web dashboard belong in the mergewise-dashboard repository.
+  - name: Herdr mod issues
+    url: https://github.com/sajjadRabiee/mergewise-herdr/issues
+    about: Problems with the Herdr panel belong in the mergewise-herdr repository.

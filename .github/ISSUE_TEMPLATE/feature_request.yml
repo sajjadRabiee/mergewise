@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest a change to what mergewise does.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem first, then the change you would like. Leave out private names and change-request
+        content; use `acme/api`, `alice` and `bob` in examples.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The change you would like
+      description: What mergewise should do. If it touches the HTTP API, say which endpoint or field.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - service or CLI (this repository)
+        - reviewer (prompt, sandbox, learning)
+        - HTTP API contract
+        - not sure
+    validations:
+      required: true
