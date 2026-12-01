@@ -71,9 +71,10 @@ pipx install git+https://github.com/sajjadRabiee/mergewise.git
 # 2. Write config.toml and the API token
 mergewise init
 
-# 3. Start the service: in the foreground, or at login (launchd on macOS, systemd user unit on Linux)
+# 3. Start the service, in its own terminal (it runs in the foreground)
 mergewise serve
-mergewise service install
+#    or, to run it at login instead (launchd on macOS, systemd user unit on Linux):
+#    mergewise service install
 
 # 4. Add a connection (tokens are asked for in a hidden prompt) and pick the repos to watch
 mergewise connections add --host gitlab --base-url https://gitlab.com --label Work --with-write
