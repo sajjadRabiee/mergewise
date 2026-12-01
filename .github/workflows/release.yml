@@ -1,0 +1,58 @@
+name: release
+
+# Push a tag vX.Y.Z (matching the version in src/mergewise/__init__.py) to publish to PyPI.
+# Publishing uses PyPI Trusted Publishing (OIDC): no token is stored anywhere. The PyPI project must trust this
+# repository, the workflow file release.yml and the environment "pypi".
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - name: Test
+        run: |
+          uv sync --python 3.12
+          uv run ruff check
+          uv run pytest -q
+      - name: Build the sdist and the wheel
+        run: uv build
+      - name: The tag is the package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          wheel=$(ls dist/*.whl)
+          version=$(basename "$wheel" | cut -d- -f2)
+          echo "tag $GITHUB_REF_NAME, package version $version"
+          test "$tag" = "$version" || { echo "::error::tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+          test -f "dist/mergewise-$version.tar.gz"
+      - name: Check the distributions
+        run: uvx twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mergewise/
+    permissions:
+      id-token: write   # Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
